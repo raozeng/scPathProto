@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Download raw count matrices and author annotations for Tabula Muris and Lung COVID-19.
+Download Tabula Muris (GSE109774) and Lung COVID-19 BALF (GSE145926 / GSE128033).
 
 Tabula Muris (Tabula Muris Consortium, Nature 2018; GEO GSE109774)
-    * FACS Smart-seq2: GSE109774_<Tissue>.tar.gz (12 tissues shared with Droplet)
-    * Droplet 10x v2: GSE109774_RAW.tar
-    * Annotations: github.com/czbiohub-sf/tabula-muris (00_data_ingest/18_global_annotation_csv/)
+    * FACS-sorted Smart-seq2: per-tissue archives GSE109774_<Tissue>.tar.gz
+      (one count CSV per cell)
+    * Microfluidic droplet (10x Chromium v2): GSE109774_RAW.tar (one archive per 10x channel)
+    * Consortium cell annotations (cell_ontology_class) from the official repository
+      github.com/czbiohub-sf/tabula-muris, 00_data_ingest/18_global_annotation_csv/
+    Only the 12 tissues profiled with BOTH technologies are downloaded.
 
 Lung COVID-19 BALF (Liao et al., Nature Medicine 2020; GEO GSE145926)
-    * 12 BALF samples (10x 5'), filtered_feature_bc_matrix.h5 from GSE145926_RAW.tar
-    * Healthy control HC4: GSM3660650 (Morse et al., Eur Respir J 2019; GSE128033)
-    * Annotations: github.com/zhangzlab/covid_balf (all.cell.annotation.meta.txt)
+    * 12 BALF samples (10x 5'), filtered_feature_bc_matrix.h5, from GSE145926_RAW.tar
+    * healthy control HC4 = GSM3660650 (Morse et al., Eur Respir J 2019; GSE128033),
+      used by Liao et al. as an additional control
+    * Author cell annotations: github.com/zhangzlab/covid_balf, all.cell.annotation.meta.txt
 """
 
 from __future__ import annotations

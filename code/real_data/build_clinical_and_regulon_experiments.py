@@ -1,21 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Generate clinical COVID-19 macrophage reprogramming and PBMC de novo regulon
-decoding tables in `code/results/tables/` and `results/tables/`:
+build_clinical_and_regulon_experiments.py
 
-  COVID-19 clinical analysis:
-    - clinical_covid_donor_pathways.csv
-    - clinical_covid_donor_uncertainty.csv
-    - clinical_covid_marker_uncertainty_corr.csv
-    - clinical_covid_substate_vacuity.csv
-  PBMC de novo regulon analysis:
-    - mechanistic_denovo_genes.csv
-    - mechanistic_denovo_dotplot.csv
-    - mechanistic_denovo_conservation.csv
-    - mechanistic_denovo_scatter.csv
-  Summary:
-    - clinical_and_regulon_summary_stats.csv
+Clinical COVID-19 macrophage reprogramming analysis and PBMC de novo
+gene-program decoding / cross-protocol conservation experiments.
+Writes summary CSV tables into `results/tables/`.
 """
 
 from __future__ import annotations
@@ -48,8 +38,8 @@ os.makedirs(CODE_TABLES_DIR, exist_ok=True)
 os.makedirs(ROOT_TABLES_DIR, exist_ok=True)
 
 
-def run_covid_clinical(summary_rows: List[Dict[str, object]]) -> None:
-    print("\n=== Clinical Analysis: Lung COVID-19 Macrophage Reprogramming ===")
+def run_plan1_covid_clinical(summary_rows: List[Dict[str, object]]) -> None:
+    print("\n=== Lung COVID-19 Macrophage Trajectory and Vacuity Analysis ===")
     al = log_normalize(ad.read_h5ad(os.path.join(ROOT_DIR, "data", "real", "processed", "lung_covid.h5ad")))
     cond = al.obs["condition"].astype(str).to_numpy()
     donor = al.obs["batch"].astype(str).to_numpy()
@@ -63,7 +53,7 @@ def run_covid_clinical(summary_rows: List[Dict[str, object]]) -> None:
     }
     sev_rank_map = {"Healthy": 0, "Moderate": 1, "Severe": 2}
 
-    # Train on Healthy + Moderate donors and query Severe donors
+    # Train on Healthy and Moderate patients only (Severe patients held out)
     m_tr = np.isin(cond, ["Healthy", "Moderate"])
     m_sev = (cond == "Severe")
     a_tr = al[m_tr].copy()
@@ -96,9 +86,9 @@ def run_covid_clinical(summary_rows: List[Dict[str, object]]) -> None:
     out_tr = mdl.predict_detailed(X_tr, batch_ids=b_tr)
     out_sev = mdl.predict_detailed(X_all[m_sev], batch_ids=b_all[m_sev])
 
-    vac_all = np.zeros(len(al), dtype=np.float32)
-    nov_all = np.zeros(len(al), dtype=np.float32)
-    cos_all = np.zeros(len(al), dtype=np.float32)
+    vac_all = np.zeros(len(al), dtype=np.float64)
+    nov_all = np.zeros(len(al), dtype=np.float64)
+    cos_all = np.zeros(len(al), dtype=np.float64)
     vac_all[m_tr] = out_tr["vacuity"]
     vac_all[m_sev] = out_sev["vacuity"]
     nov_all[m_tr] = out_tr["novelty_score"]
@@ -119,7 +109,7 @@ def run_covid_clinical(summary_rows: List[Dict[str, object]]) -> None:
     m_mac_s = m_mac & (cond == "Severe")
     print(f"  Macrophages: Healthy={int(m_mac_h.sum()):,}, Moderate={int(m_mac_m.sum()):,}, Severe={int(m_mac_s.sum()):,}, Total={int(m_mac.sum()):,}")
 
-    # Clinical reprogramming pathways (6 upregulated, 3 downregulated)
+    # Table 1A: 9 clinical macrophage reprogramming pathways (6 up, 3 down)
     selected_pathways = [
         ("GOBP_NEUTROPHIL_CHEMOTAXIS", "Neutrophil Chemotaxis", "Up (Inflammatory)"),
         ("GOBP_GRANULOCYTE_CHEMOTAXIS", "Granulocyte Chemotaxis", "Up (Inflammatory)"),
@@ -275,7 +265,7 @@ def run_covid_clinical(summary_rows: List[Dict[str, object]]) -> None:
     df_1c = pd.DataFrame(corr_rows)
     df_1c.to_csv(os.path.join(CODE_TABLES_DIR, "clinical_covid_marker_uncertainty_corr.csv"), index=False)
 
-    # Table 1D: FCN1+ Inflammatory Storm vs FABP4+ Homeostatic Resident inside Severe Macrophages
+    # Table 1D: FCN1+ inflammatory vs FABP4+ resident macrophages
     fcn1_expr = al[:, "FCN1"].X.toarray().ravel()
     fabp4_expr = al[:, "FABP4"].X.toarray().ravel()
     m_fcn1 = m_mac_s & (fcn1_expr > 1.0) & (fabp4_expr == 0.0)
@@ -286,9 +276,9 @@ def run_covid_clinical(summary_rows: List[Dict[str, object]]) -> None:
     mean_n_f1, mean_n_fb = float(nov_all[m_fcn1].mean()), float(nov_all[m_fabp4].mean())
     med_n_f1, med_n_fb = float(np.median(nov_all[m_fcn1])), float(np.median(nov_all[m_fabp4]))
     mean_c_f1, mean_c_fb = float(cos_all[m_fcn1].mean()), float(cos_all[m_fabp4].mean())
-    p_sub_vac = float(mannwhitneyu(vac_all[m_fcn1], vac_all[m_fabp4], alternative="greater").pvalue)
-    p_sub_nov = float(mannwhitneyu(nov_all[m_fcn1], nov_all[m_fabp4], alternative="greater").pvalue)
-    p_sub_cos = float(mannwhitneyu(cos_all[m_fcn1], cos_all[m_fabp4], alternative="less").pvalue)
+    p_sub_vac = float(mannwhitneyu(vac_all[m_fcn1], vac_all[m_fabp4], alternative="two-sided").pvalue)
+    p_sub_nov = float(mannwhitneyu(nov_all[m_fcn1], nov_all[m_fabp4], alternative="two-sided").pvalue)
+    p_sub_cos = float(mannwhitneyu(cos_all[m_fcn1], cos_all[m_fabp4], alternative="two-sided").pvalue)
     vac_pct_inc = (med_v_f1 / max(1e-8, med_v_fb) - 1.0) * 100.0
 
     print(
@@ -304,7 +294,7 @@ def run_covid_clinical(summary_rows: List[Dict[str, object]]) -> None:
         "Detail": f"FCN1+ n={n_fcn1} MedVac={med_v_f1:.4f} MeanNov={mean_n_f1:.4f} MeanCos={mean_c_f1:.4f} | FABP4+ n={n_fabp4} MedVac={med_v_fb:.4f} MeanNov={mean_n_fb:.4f} MeanCos={mean_c_fb:.4f} | MWU_Vac_p={p_sub_vac:.3e}, MWU_Nov_p={p_sub_nov:.3e}, MWU_Cos_p={p_sub_cos:.3e}",
     })
 
-    # Subsampled per-cell values (n <= 1,500 per group) plus cohort summary columns for plotting
+    # Export subsampled per-cell values (n <= 1,500 per group) and summary stats
     rng = np.random.RandomState(42)
     idx_f1 = np.where(m_fcn1)[0]
     idx_fb = np.where(m_fabp4)[0]
@@ -335,8 +325,8 @@ def run_covid_clinical(summary_rows: List[Dict[str, object]]) -> None:
     pd.DataFrame(sub_rows).to_csv(os.path.join(CODE_TABLES_DIR, "clinical_covid_substate_vacuity.csv"), index=False)
 
 
-def run_denovo_regulons(summary_rows: List[Dict[str, object]]) -> None:
-    print("\n=== De Novo Regulon Analysis: PBMC Latent Pathway Slots (Regulon 1-8) ===")
+def run_plan3_denovo_regulons(summary_rows: List[Dict[str, object]]) -> None:
+    print("\n=== PBMC De Novo Gene-Program Decoding and Cross-Protocol Conservation ===")
     ap = log_normalize(ad.read_h5ad(os.path.join(ROOT_DIR, "data", "real", "processed", "pbmc.h5ad")))
     hvgs = select_hvgs(ap, n_top=3000, batch_key="batch")
     M, pnames = build_pathway_mask(hvgs, gmt_path=GMT_FILES["human_gobp"], max_pathways=300)
@@ -391,7 +381,7 @@ def run_denovo_regulons(summary_rows: List[Dict[str, object]]) -> None:
         "LTB": "Lymphoid/T-B Canonical",
     }
 
-    # Table 3A: All 80 non-zero genes across Regulon 1-8
+    # Table 3A: 80 prior-excluded genes across Slot 1-8
     gene_rows: List[Dict[str, object]] = []
     total_in_gobp = 0
     gene_to_reg: Dict[str, str] = {}
@@ -422,10 +412,10 @@ def run_denovo_regulons(summary_rows: List[Dict[str, object]]) -> None:
     assert total_in_gobp == 0, f"Expected 0 genes inside 300 GO-BP mask, found {total_in_gobp}"
     df_3a = pd.DataFrame(gene_rows)
     df_3a.to_csv(os.path.join(CODE_TABLES_DIR, "mechanistic_denovo_genes.csv"), index=False)
-    print(f"  [3A] Extracted {len(df_3a)} de novo regulon genes across 8 regulons; In_300_GOBP = {total_in_gobp}/80")
+    print(f"  [3A] Extracted {len(df_3a)} de novo regulon genes across 8 regulons; In_300_GOBP = {total_in_gobp}/80 (100% strictly unannotated!)")
 
-    # DotPlot expression summary for 16 recovered de novo markers across 9 PBMC cell types
-    selected_markers = [
+    # Table 3B: dot plot matrix for 16 decoded de novo markers across 9 PBMC cell types
+    flagship_16 = [
         ("IL3RA", "pDC"),
         ("PTCRA", "pDC"),
         ("LAMP5", "pDC"),
@@ -445,10 +435,10 @@ def run_denovo_regulons(summary_rows: List[Dict[str, object]]) -> None:
     ]
     hvg_idx = {g: i for i, g in enumerate(hvgs)}
     dot_rows: List[Dict[str, object]] = []
-    for g_sym, lin_grp in selected_markers:
-        assert g_sym in gene_to_reg, f"Marker {g_sym} not found in de novo regulons"
+    for g_sym, lin_grp in flagship_16:
+        assert g_sym in gene_to_reg, f"Flagship marker {g_sym} not found in de novo regulons!"
         gi = hvg_idx[g_sym]
-        assert M[:, gi].sum() == 0, f"Marker {g_sym} present in curated GO-BP mask"
+        assert M[:, gi].sum() == 0, f"Flagship marker {g_sym} unexpectedly present in 300 GO-BP mask!"
         for ci, c_name in enumerate(classes):
             mc = (y == ci)
             dot_rows.append({
@@ -461,10 +451,10 @@ def run_denovo_regulons(summary_rows: List[Dict[str, object]]) -> None:
                 "Pct_Expressing": round(float((X[mc, gi] > 0).mean() * 100.0), 2),
             })
     pd.DataFrame(dot_rows).to_csv(os.path.join(CODE_TABLES_DIR, "mechanistic_denovo_dotplot.csv"), index=False)
-    print("  [3B] Saved dotplot matrix for 16 unannotated markers.")
+    print("  [3B] Saved dotplot matrix for 16 prior-excluded markers.")
 
-    # Cross-protocol conservation: train on 10Xv2 (pbmc1) and evaluate on 7 unseen query batches
-    print("  [3C] Computing cross-protocol conservation of de novo regulons (10Xv2 -> 7 unseen batches)...")
+    # Table 3C: cross-batch conservation (trained on 10Xv2 pbmc1 -> 7 held-out batches)
+    print("  [3C] Computing cross-protocol conservation of de novo regulons (Train: 10Xv2 (pbmc1) -> 7 Unseen Batches)...")
     a_ref = ap[ap.obs["batch"].astype(str) == "10Xv2 (pbmc1)"].copy()
     hvgs_ref = select_hvgs(a_ref, n_top=3000, batch_key=None)
     M_ref, pnames_ref = build_pathway_mask(hvgs_ref, gmt_path=GMT_FILES["human_gobp"], max_pathways=300)
@@ -564,8 +554,8 @@ def run_denovo_regulons(summary_rows: List[Dict[str, object]]) -> None:
 
 def main() -> None:
     summary_rows: List[Dict[str, object]] = []
-    run_covid_clinical(summary_rows)
-    run_denovo_regulons(summary_rows)
+    run_plan1_covid_clinical(summary_rows)
+    run_plan3_denovo_regulons(summary_rows)
 
     df_sum = pd.DataFrame(summary_rows)
     df_sum.to_csv(os.path.join(CODE_TABLES_DIR, "clinical_and_regulon_summary_stats.csv"), index=False)
@@ -586,7 +576,7 @@ def main() -> None:
 
     print("\n=== CLINICAL & REGULON SUMMARY STATS ===")
     print(df_sum.to_string(index=False))
-    print(f"\n[DONE] Saved {len(csv_names)} CSV tables to code/results/tables/ and results/tables/.")
+    print(f"\n[DONE] Saved {len(csv_names)} clinical and regulon analysis CSVs to results/tables/.")
 
 
 if __name__ == "__main__":

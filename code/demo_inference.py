@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Quickstart inference demo for scPathProto on the bundled PBMC slice
-(`data/demo/pbmc_demo_500cells.h5ad`) using pretrained checkpoints
-(`checkpoints/pbmc_scPathProto.pth` and `.pkl`).
+Quickstart inference demo on the bundled 536-cell PBMC subset.
 
 Usage:
     python3 code/demo_inference.py
@@ -29,7 +27,7 @@ def main():
     pkl_path = REPO_ROOT / "checkpoints" / "pbmc_scPathProto.pkl"
     demo_h5 = REPO_ROOT / "data" / "demo" / "pbmc_demo_500cells.h5ad"
 
-    print(f"[1/3] Loading portable PyTorch checkpoint: {pth_path.name}")
+    print(f"[1/3] Loading PyTorch checkpoint: {pth_path.name}")
     ckpt = torch.load(str(pth_path), map_location="cpu", weights_only=False)
     gene_names = ckpt["gene_names"]
     class_names = ckpt["class_names"]
@@ -39,7 +37,7 @@ def main():
         f"Prototypes={tuple(ckpt['state_tensors']['prototypes'].shape)}"
     )
 
-    print(f"[2/3] Loading bundled real PBMC demo data: {demo_h5.name}")
+    print(f"[2/3] Loading bundled PBMC demo data: {demo_h5.name}")
     adata = log_normalize(ad.read_h5ad(str(demo_h5)))
     X = adata[:, gene_names].X
     X = X.toarray().astype(np.float32) if hasattr(X, "toarray") else np.asarray(X, dtype=np.float32)
@@ -56,13 +54,14 @@ def main():
 
     acc = accuracy_score(y_true, preds)
     macro_f1 = f1_score(y_true, preds, average="macro", zero_division=0)
-    print(f"\n=== Demo Results ({len(y_true)} real PBMC cells across {len(b_map)} protocols) ===")
+    print(f"\nDemo results ({len(y_true)} PBMC cells across {len(b_map)} batches):")
     print(f"  Accuracy          : {acc:.4f}")
     print(f"  Macro-F1          : {macro_f1:.4f}")
     print(f"  Median Vacuity u  : {float(np.median(vacuity)):.4f}")
     print(f"  Median Novelty s  : {float(np.median(novelty)):.4f}")
-    print("[PASS] End-to-end scPathProto inference verified.")
+    print("Done.")
 
 
 if __name__ == "__main__":
     main()
+

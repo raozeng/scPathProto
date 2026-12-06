@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Render multi-panel benchmark and interpretability figures (`fig1`–`fig9`)
-for scPathProto from CSV tables in `results/tables/`.
+plot_paper_figures.py
+
+Renders multi-panel benchmark, ablation, interpretability, and calibration figures
+(`fig1` through `fig9`) from CSV tables in `results/tables/`.
 """
 
 from __future__ import annotations
@@ -25,8 +27,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Rectangle
 from matplotlib.ticker import FixedFormatter, FixedLocator, NullLocator
 from matplotlib.transforms import ScaledTranslation
-
-# Global matplotlib styling
+# Matplotlib global styling
 plt.rcParams.update(
     {
         "pdf.fonttype": 42,
@@ -56,45 +57,44 @@ plt.rcParams.update(
         "legend.framealpha": 0.94,
     }
 )
-
 # Color palette
 PAL: Dict[str, str] = {
-    # Burgundy-rose
+    # Rose tones
     "rose_dark": "#914153",
     "rose_mid": "#BC6E80",
     "rose_soft": "#DDAAB7",
     "rose_sub": "#F2E2E6",
     "rose_bg": "#FAF3F5",
     "rose_edge": "#DFB6C0",
-    # Navy-blue
+    # Navy tones
     "navy_dark": "#2E4D72",
     "navy_mid": "#4E769E",
     "navy_cerulean": "#5186A8",
     "navy_sub": "#DFECF3",
     "navy_bg": "#F4F8FC",
     "navy_edge": "#B7CFE2",
-    # Teal
+    # Teal tones
     "teal_dark": "#2D6B64",
     "teal_mid": "#43877E",
     "teal_sage": "#76A89D",
     "teal_sub": "#D6ECE8",
     "teal_bg": "#F2FAF8",
     "teal_edge": "#A9D3CB",
-    # Purple
+    # Purple tones
     "iris_dark": "#5E468A",
     "iris_mid": "#7862A8",
     "iris_soft": "#B1A3D4",
     "iris_sub": "#E5E0F5",
     "iris_bg": "#F6F4FC",
     "iris_edge": "#C5B9E0",
-    # Amber
+    # Amber tones
     "amber_dark": "#9D6833",
     "amber_mid": "#C28B4E",
     "amber_soft": "#DFBA88",
     "amber_sub": "#F4EBD7",
     "amber_bg": "#FAF5EA",
     "amber_edge": "#DEC59D",
-    # Neutrals
+    # Neutral tones
     "slate": "#8A99AD",
     "slate_muted": "#9AA6B5",
     "ink_dark": "#2B3542",
@@ -114,12 +114,12 @@ METHODS_ORDER: List[str] = [
 ]
 
 METHOD_PALETTE: Dict[str, str] = {
-    "SingleR": "#8A99AD",
-    "CellTypist": "#5186A8",
-    "scANVI": "#7862A8",
-    "TOSICA": "#43877E",
-    "SVM": "#C28B4E",
-    "scPathProto (Ours)": "#914153",
+    "SingleR": "#8A99AD",            # Cool Academic Slate
+    "CellTypist": "#5186A8",         # Oxford Cerulean-Blue
+    "scANVI": "#7862A8",             # Royal Iris-Purple
+    "TOSICA": "#43877E",             # Forest Pine-Teal
+    "SVM": "#C28B4E",                # Warm Amber-Bronze
+    "scPathProto (Ours)": "#914153", # Berry Burgundy-Rose
 }
 
 ABLATION_PALETTE: Dict[str, str] = {
@@ -132,46 +132,44 @@ ABLATION_PALETTE: Dict[str, str] = {
 }
 
 # Custom colormaps
-CMAP_NC_TEAL = LinearSegmentedColormap.from_list(
-    "nc_teal", ["#F2FAF8", "#D6ECE8", "#76A89D", "#43877E", "#2D6B64"], N=256
+CMAP_TEAL = LinearSegmentedColormap.from_list(
+    "scpathproto_teal", ["#F2FAF8", "#D6ECE8", "#76A89D", "#43877E", "#2D6B64"], N=256
 )
-CMAP_NC_BLUE = LinearSegmentedColormap.from_list(
-    "nc_blue", ["#F5F9EE", "#DBE9D8", "#8BBCC3", "#5186A8", "#2E4D72"], N=256
+CMAP_BLUE = LinearSegmentedColormap.from_list(
+    "scpathproto_blue", ["#F5F9EE", "#DBE9D8", "#8BBCC3", "#5186A8", "#2E4D72"], N=256
 )
-CMAP_NC_ROSE = LinearSegmentedColormap.from_list(
-    "nc_rose", ["#FAF3F5", "#F2E2E6", "#DDAAB7", "#BC6E80", "#914153"], N=256
+CMAP_ROSE = LinearSegmentedColormap.from_list(
+    "scpathproto_rose", ["#FAF3F5", "#F2E2E6", "#DDAAB7", "#BC6E80", "#914153"], N=256
 )
-CMAP_NC_AMBER = LinearSegmentedColormap.from_list(
-    "nc_amber", ["#FAF5EA", "#F4EBD7", "#DFBA88", "#C28B4E", "#9D6833"], N=256
+CMAP_AMBER = LinearSegmentedColormap.from_list(
+    "scpathproto_amber", ["#FAF5EA", "#F4EBD7", "#DFBA88", "#C28B4E", "#9D6833"], N=256
 )
-CMAP_NC_DIV_RB = LinearSegmentedColormap.from_list(
-    "nc_div_rb", ["#2E4D72", "#9EBAD4", "#F8FAFC", "#DDAAB7", "#914153"], N=256
+CMAP_DIV_RB = LinearSegmentedColormap.from_list(
+    "scpathproto_div_rb", ["#2E4D72", "#9EBAD4", "#F8FAFC", "#DDAAB7", "#914153"], N=256
 )
-CMAP_NC_DIV_TC = LinearSegmentedColormap.from_list(
-    "nc_div_tc", ["#2D6B64", "#A9D3CB", "#F8FAFC", "#DFBA88", "#9D6833"], N=256
+CMAP_DIV_TC = LinearSegmentedColormap.from_list(
+    "scpathproto_div_tc", ["#2D6B64", "#A9D3CB", "#F8FAFC", "#DFBA88", "#9D6833"], N=256
 )
 
 # 13-color cell-type palette
-NC_CELLTYPE_PALETTE: List[str] = [
+CELLTYPE_PALETTE: List[str] = [
     "#914153", "#2E4D72", "#2D6B64", "#5E468A", "#9D6833",
     "#5186A8", "#BC6E80", "#76A89D", "#7862A8", "#C28B4E",
     "#7C8DA1", "#4E769E", "#A48B73",
 ]
 
-# 7-protocol palette (disjoint from NC_CELLTYPE_PALETTE)
+# 7-protocol color palette
 BATCH_PROTOCOL_PALETTE: List[str] = [
-    "#3B6E8C",
-    "#B57F42",
-    "#3A8277",
-    "#8B5E83",
-    "#6B8EAD",
-    "#A65A69",
-    "#697785",
+    "#3B6E8C",  # Deep Cerulean
+    "#B57F42",  # Muted Ochre
+    "#3A8277",  # Sea Pine
+    "#8B5E83",  # Dusty Plum
+    "#6B8EAD",  # Steel Horizon
+    "#A65A69",  # Muted Claret
+    "#697785",  # Pewter Slate
 ]
-
-
-# Plotting helpers
-def set_nc_panel_title(
+# Panel layout helpers
+def set_panel_title(
     ax,
     letter: str,
     title: str,
@@ -181,7 +179,7 @@ def set_nc_panel_title(
     x_letter_frac: float = 0.0,
     letter_gap_pts: float = 16.5,
 ) -> None:
-    """Place a bold lowercase panel label and title above `ax`."""
+    """Place a bold lowercase panel letter and title above `ax`."""
     fig = ax.get_figure()
     trans_letter = ax.transAxes + ScaledTranslation(0.0, pad / 72.0, fig.dpi_scale_trans)
     trans_title = ax.transAxes + ScaledTranslation(letter_gap_pts / 72.0, pad / 72.0, fig.dpi_scale_trans)
@@ -214,7 +212,7 @@ def set_nc_panel_title(
 
 
 def style_legend(leg, border_color: str = "#D8E1EB", facecolor: str = "#FFFFFF", lw: float = 0.75) -> None:
-    """Style legend frame and remove patch borders."""
+    """Apply rounded legend frame and strip patch borders."""
     if leg is None:
         return
     frame = leg.get_frame()
@@ -228,7 +226,7 @@ def style_legend(leg, border_color: str = "#D8E1EB", facecolor: str = "#FFFFFF",
 
 
 def remove_bar_borders(ax) -> None:
-    """Remove edge lines from bar patches and legend patches."""
+    """Remove edges from bar and legend patches."""
     for patch in ax.patches:
         if isinstance(patch, Rectangle):
             patch.set_edgecolor("none")
@@ -247,7 +245,7 @@ def remove_bar_borders(ax) -> None:
 
 
 def style_heatmap_annot_contrast(ax, lum_threshold: float = 0.48, cbar_labelsize: float = 10.2, cbar_ticksize: float = 9.0) -> None:
-    """Set heatmap annotation text color from cell luminance and style the colorbar."""
+    """Set heatmap cell text color by background luminance and style colorbar."""
     if not ax.collections:
         return
     mesh = ax.collections[0]
@@ -284,7 +282,7 @@ def draw_grouped_bars_clipped_err(
     alpha: float = 0.92,
     upper_bound: float = 1.0,
 ) -> None:
-    """Draw grouped bars with asymmetric error bars clipped to [0.0, upper_bound]."""
+    """Draw grouped bars with error bars clipped to [0.0, upper_bound]."""
     n_hue = len(hue_order)
     bar_w = group_width / n_hue
     x_base = np.arange(len(x_order), dtype=float)
@@ -338,13 +336,11 @@ def draw_grouped_bars_clipped_err(
 def save_pdf_and_png(fig, out_pdf: str) -> None:
     fig.savefig(out_pdf, format="pdf", bbox_inches="tight", pad_inches=0.05)
     out_png = os.path.splitext(out_pdf)[0] + ".png"
-    fig.savefig(out_png, format="png", dpi=260, bbox_inches="tight", pad_inches=0.05)
-
-
+    fig.savefig(out_png, format="png", dpi=300, bbox_inches="tight", pad_inches=0.05)
 # Multi-Panel Composite Figure Rendering Functions (fig1 to fig9)
 def plot_fig1_intra_dataset(tables_dir: str, out_pdf: str) -> None:
     """
-    Figure 2 in manuscript (`fig1_intra_dataset_performance.pdf`):
+    Supplementary Fig. S1 (`fig1_intra_dataset_performance.pdf`):
     a  Intra-dataset overall accuracy (mean ± clipped SD)
     b  Intra-dataset rare-subtype F1 (mean ± clipped SD)
     c  Multi-metric radar profile
@@ -365,7 +361,7 @@ def plot_fig1_intra_dataset(tables_dir: str, out_pdf: str) -> None:
         ax_a, df_sum, "Dataset", "Accuracy_Mean", "Accuracy_Std",
         ds_order, "Method", METHODS_ORDER, METHOD_PALETTE
     )
-    set_nc_panel_title(ax_a, "a", "Intra-dataset overall accuracy", pad=34)
+    set_panel_title(ax_a, "a", "Intra-dataset overall accuracy", pad=34)
     ax_a.set_xlabel("")
     ax_a.set_ylabel("Overall Accuracy", fontsize=11.0, fontweight="bold")
     ax_a.set_ylim(0.20, 1.03)
@@ -386,7 +382,7 @@ def plot_fig1_intra_dataset(tables_dir: str, out_pdf: str) -> None:
         ax_b, df_sum, "Dataset", "Rare_F1_Mean", "Rare_F1_Std",
         ds_order, "Method", METHODS_ORDER, METHOD_PALETTE
     )
-    set_nc_panel_title(ax_b, "b", "Intra-dataset rare-subtype F1", pad=12)
+    set_panel_title(ax_b, "b", "Intra-dataset rare-subtype F1", pad=12)
     ax_b.set_xlabel("Single-Cell Atlas", fontsize=11.0, fontweight="bold", labelpad=6)
     ax_b.set_ylabel("Rare-Subtype F1 Score", fontsize=11.0, fontweight="bold")
     ax_b.set_ylim(0.0, 1.05)
@@ -425,14 +421,16 @@ def plot_fig1_intra_dataset(tables_dir: str, out_pdf: str) -> None:
 
     ax_c.set_xticks(angles[:-1])
     ax_c.set_xticklabels(radar_labels, fontsize=10.0, fontweight="bold", color=PAL["ink_dark"])
-    ax_c.tick_params(axis="x", pad=21)
+    ax_c.tick_params(axis="x", pad=24)
     ax_c.set_ylim(0.40, 1.00)
+    ax_c.set_rlabel_position(22.5)
     ax_c.set_yticks([0.50, 0.65, 0.80, 0.95])
-    ax_c.set_yticklabels(["0.50", "0.65", "0.80", "0.95"], fontsize=8.8, color=PAL["ink_mid"])
-    set_nc_panel_title(ax_c, "c", "Multi-metric radar profile", pad=34, x_letter_frac=-0.28)
+    ax_c.set_yticklabels(["0.50", "0.65", "0.80", "0.95"], fontsize=8.4, color=PAL["ink_mid"],
+                         bbox=dict(boxstyle="round,pad=0.10", facecolor="#FFFFFF", edgecolor="none", alpha=0.85))
+    set_panel_title(ax_c, "c", "Multi-metric radar profile", pad=34, x_letter_frac=-0.28)
 
     # Panel d: 4-Dataset Mean Intra-Dataset Accuracy vs. 126-Task Mean Runtime Pareto Bubble Chart
-    # Zoomed y-axis [0.84, 1.005] cleanly separates SVM (0.960, 51.7s) from CellTypist (0.952, 51.2s)
+    # Narrow y-range to separate SVM and CellTypist markers
     ax_d = fig.add_subplot(gs[1, 1])
     df_eff = df_sum.groupby("Method", as_index=False).agg(
         Acc=("Accuracy_Mean", "mean"),
@@ -444,7 +442,7 @@ def plot_fig1_intra_dataset(tables_dir: str, out_pdf: str) -> None:
     else:
         df_eff["Total_Sec_Mean"] = df_eff["Intra_Time"]
 
-    # Staggered label offsets and leader arrows to avoid overlap
+    # Staggered label offsets to avoid overlapping bubbles
     annot_pos = {
         "scPathProto (Ours)": (24.0, 0.980, "center", "bottom"),
         "SVM": (76.0, 0.974, "left", "bottom"),
@@ -454,7 +452,7 @@ def plot_fig1_intra_dataset(tables_dir: str, out_pdf: str) -> None:
         "SingleR": (245.0, 0.870, "center", "top"),
     }
 
-    # Pareto-optimal corner shading
+    # Shaded upper-left reference region
     ax_d.axvspan(11.0, 38.0, ymin=0.68, ymax=1.0, facecolor=PAL["rose_bg"], edgecolor="none", alpha=0.65, zorder=1)
 
     for m_name in METHODS_ORDER:
@@ -529,7 +527,7 @@ def plot_fig1_intra_dataset(tables_dir: str, out_pdf: str) -> None:
     ax_d.set_ylim(0.840, 1.005)
     ax_d.set_yticks([0.85, 0.88, 0.91, 0.94, 0.97, 1.00])
     ax_d.tick_params(axis="both", labelsize=9.6)
-    set_nc_panel_title(ax_d, "d", "Intra-dataset accuracy vs. runtime", pad=12)
+    set_panel_title(ax_d, "d", "Intra-dataset accuracy vs. runtime", pad=12)
     ax_d.set_xlabel("Mean Runtime across 126 Tasks (s, log scale)", fontsize=10.8, fontweight="bold", labelpad=6)
     ax_d.set_ylabel("4-Dataset Mean Accuracy", fontsize=10.8, fontweight="bold")
     ax_d.grid(True, zorder=0)
@@ -541,7 +539,7 @@ def plot_fig1_intra_dataset(tables_dir: str, out_pdf: str) -> None:
 
 def plot_fig2_cross_batch(tables_dir: str, out_pdf: str) -> None:
     """
-    Figure 3 in manuscript (`fig2_cross_batch_transfer.pdf`):
+    Main Fig. 2 (`fig2_cross_batch_transfer.pdf`):
     a  Cross-platform transfer Macro-F1 (mean ± clipped task SD)
     b  Rare-subtype F1 retention (in percentage points, pp)
     c  Transfer across 7 PBMC protocols
@@ -563,11 +561,11 @@ def plot_fig2_cross_batch(tables_dir: str, out_pdf: str) -> None:
         ax_a, df_cross, "Dataset", "Macro_F1", "Macro_F1_Std",
         ds_order, "Method", METHODS_ORDER, METHOD_PALETTE
     )
-    set_nc_panel_title(ax_a, "a", "Cross-platform transfer Macro-F1", pad=34)
+    set_panel_title(ax_a, "a", "Cross-platform transfer Macro-F1", pad=34)
     ax_a.set_xlabel("")
     ax_a.set_ylabel("Cross-Platform Macro-F1", fontsize=11.0, fontweight="bold")
-    ax_a.set_ylim(0.25, 1.03)
-    ax_a.set_yticks([0.3, 0.5, 0.7, 0.9, 1.0])
+    ax_a.set_ylim(0.20, 1.04)
+    ax_a.set_yticks([0.2, 0.4, 0.6, 0.8, 1.0])
     ax_a.tick_params(axis="both", labelsize=9.8)
     ax_a.grid(axis="y", zorder=0)
     leg_a = ax_a.legend(
@@ -622,7 +620,7 @@ def plot_fig2_cross_batch(tables_dir: str, out_pdf: str) -> None:
     ax_b.set_xticks([0.4, 0.6, 0.8, 1.0])
     ax_b.tick_params(axis="x", labelsize=9.6)
     ax_b.set_xlabel("Mean Rare-Subtype F1", fontsize=10.8, fontweight="bold", labelpad=5)
-    set_nc_panel_title(ax_b, "b", "Rare-subtype F1 retention", pad=12)
+    set_panel_title(ax_b, "b", "Rare-subtype F1 retention", pad=12)
     ax_b.grid(axis="x")
     leg_b = ax_b.legend(loc="lower left", fontsize=9.0, borderpad=0.40)
     style_legend(leg_b)
@@ -649,7 +647,7 @@ def plot_fig2_cross_batch(tables_dir: str, out_pdf: str) -> None:
         saturation=1.0, gap=0.07, edgecolor="none", linewidth=0.0,
         width=0.78, alpha=0.92, zorder=3, ax=ax_c
     )
-    set_nc_panel_title(ax_c, "c", "Transfer across 7 PBMC protocols", pad=12)
+    set_panel_title(ax_c, "c", "Transfer across 7 PBMC protocols", pad=12)
     ax_c.set_xlabel("Target Query Protocol (10x v2 Reference)", fontsize=10.8, fontweight="bold", labelpad=5)
     ax_c.set_xticklabels([prot_disp_map.get(p, p) for p in prot_order])
     ax_c.set_ylabel("Macro-F1 Score", fontsize=11.0, fontweight="bold")
@@ -675,12 +673,12 @@ def plot_fig2_cross_batch(tables_dir: str, out_pdf: str) -> None:
     }
     df_flow_disp = df_flow.rename(index=short_ct, columns=short_ct)
     sns.heatmap(
-        df_flow_disp, cmap=CMAP_NC_TEAL, vmin=0.0, vmax=1.0,
+        df_flow_disp, cmap=CMAP_TEAL, vmin=0.0, vmax=1.0,
         annot=True, fmt=".2f", annot_kws={"size": 8.4, "weight": "bold"},
         linewidths=0.45, linecolor="#FFFFFF", cbar_kws={"label": "Transfer Recall"}, ax=ax_d
     )
     style_heatmap_annot_contrast(ax_d)
-    set_nc_panel_title(ax_d, "d", "Cross-platform lineage transfer matrix", pad=12)
+    set_panel_title(ax_d, "d", "Cross-platform lineage transfer matrix", pad=12)
     ax_d.set_xlabel("Predicted Query Lineage", fontsize=10.5, fontweight="bold", labelpad=5)
     ax_d.set_ylabel("True Reference Lineage", fontsize=10.5, fontweight="bold")
     ax_d.tick_params(axis="x", labelsize=8.9)
@@ -693,7 +691,7 @@ def plot_fig2_cross_batch(tables_dir: str, out_pdf: str) -> None:
 
 def plot_fig3_rare_celltypes(tables_dir: str, out_pdf: str) -> None:
     """
-    Figure 4 in manuscript (`fig3_rare_celltype_analysis.pdf`):
+    Supplementary Fig. S2 (`fig3_rare_celltype_analysis.pdf`):
     a  Per-subtype F1 across 12 rare lineages (*intra-only)
     b  F1 across cell prevalence tiers
     c  Rare-F1 across protocol sparsity
@@ -723,7 +721,7 @@ def plot_fig3_rare_celltypes(tables_dir: str, out_pdf: str) -> None:
         saturation=1.0, gap=0.07, edgecolor="none", linewidth=0.0,
         width=0.78, alpha=0.92, zorder=3, ax=ax_a
     )
-    set_nc_panel_title(ax_a, "a", "Per-subtype F1 across 12 rare lineages (*intra-only)", pad=34)
+    set_panel_title(ax_a, "a", "Per-subtype F1 across 12 rare lineages (*intra-only)", pad=34)
     ax_a.set_xlabel("")
     ax_a.set_ylabel("Rare Subtype F1-Score", fontsize=11.0, fontweight="bold")
     ax_a.set_ylim(0.0, 1.03)
@@ -751,7 +749,7 @@ def plot_fig3_rare_celltypes(tables_dir: str, out_pdf: str) -> None:
             sub["Prevalence_Tier"], sub["F1_Mean"], marker="o", markersize=ms,
             linewidth=lw, color=METHOD_PALETTE[m_name], zorder=6 if is_ours else 4, label=m_name
         )
-    set_nc_panel_title(ax_b, "b", "F1 across cell prevalence tiers", pad=12, title_size=12.4)
+    set_panel_title(ax_b, "b", "F1 across cell prevalence tiers", pad=12, title_size=12.4)
     ax_b.set_xlabel("Cell Prevalence Tier", fontsize=10.5, fontweight="bold", labelpad=5)
     ax_b.set_ylabel("Mean Cross-Platform F1", fontsize=10.5, fontweight="bold")
     ax_b.set_ylim(0.32, 0.96)
@@ -761,7 +759,7 @@ def plot_fig3_rare_celltypes(tables_dir: str, out_pdf: str) -> None:
     ax_b.grid(True)
     sns.despine(ax=ax_b)
 
-    # Panel c: Multi-protocol zero-inflation sparsity across 7 PBMC target protocols
+    # Panel c: PBMC cross-platform Rare-F1 vs count-matrix sparsity
     ax_c = fig.add_subplot(gs[1, 1])
     drop_palette = {
         "scPathProto (Ours)": PAL["rose_dark"],
@@ -783,8 +781,8 @@ def plot_fig3_rare_celltypes(tables_dir: str, out_pdf: str) -> None:
             sub["Zero_Sparsity_Pct"], sub["Rare_F1"], marker=mk, markersize=5.2,
             linestyle=ls, linewidth=lw, color=c_hex, zorder=6 if is_ours else 4, label=m_name
         )
-    set_nc_panel_title(ax_c, "c", "Rare-F1 across protocol sparsity", pad=12, title_size=12.4)
-    ax_c.set_xlabel("Natural Query Zero-Inflation Sparsity (%)", fontsize=10.2, fontweight="bold", labelpad=5)
+    set_panel_title(ax_c, "c", "Rare-F1 across protocol sparsity", pad=12, title_size=12.4)
+    ax_c.set_xlabel("Query Count-Matrix Sparsity (% Zeros)", fontsize=10.2, fontweight="bold", labelpad=5)
     ax_c.set_ylabel("PBMC Cross-Platform Rare-F1", fontsize=10.5, fontweight="bold")
     y_min_c = max(0.0, float(df_drop["Rare_F1"].dropna().min()) - 0.06)
     ax_c.set_ylim(y_min_c, 1.03)
@@ -808,7 +806,7 @@ def plot_fig3_rare_celltypes(tables_dir: str, out_pdf: str) -> None:
         ln.set_zorder(5)
         ln.set_alpha(0.95)
     ax_d.axhline(0.72, color=PAL["ink_mid"], linestyle="--", linewidth=1.35, zorder=6, label="Boundary Gate ($\\kappa = 0.72$)")
-    set_nc_panel_title(ax_d, "d", "Subspace neighbor affinity", pad=36, title_size=12.4)
+    set_panel_title(ax_d, "d", "Subspace neighbor affinity", pad=36, title_size=12.4)
     ax_d.set_xlabel("")
     ax_d.set_ylabel("Subspace Cosine Similarity ($\\kappa_{ij}$)", fontsize=10.2, fontweight="bold")
     y_min_g = min(-0.05, float(df_gate["Gate_Weight"].min()) - 0.03)
@@ -830,8 +828,8 @@ def plot_fig3_rare_celltypes(tables_dir: str, out_pdf: str) -> None:
 
 def plot_fig4_openset(tables_dir: str, out_pdf: str) -> None:
     """
-    Figure 5 in manuscript (`fig4_openset_roc_prc.pdf`):
-    a  Open-set ROC curves (with ±1 SEM band)
+    Main Fig. 3 (`fig4_openset_roc_prc.pdf`):
+    a  Open-set ROC curves (±1 SEM band)
     b  Open-set precision-recall curves
     c  Open-set harmonic H-score across datasets
     d  Confidence calibration on open-set cohorts (37/37 tasks, ECE=0.088)
@@ -876,7 +874,7 @@ def plot_fig4_openset(tables_dir: str, out_pdf: str) -> None:
                 label="±1 SEM across 4 atlases",
             )
     ax_a.plot([0, 1], [0, 1], "--", color=PAL["slate_muted"], linewidth=1.1, zorder=2)
-    set_nc_panel_title(ax_a, "a", "Open-set ROC curves", pad=12)
+    set_panel_title(ax_a, "a", "Open-set ROC curves", pad=12)
     ax_a.set_xlabel("False Positive Rate", fontsize=10.8, fontweight="bold", labelpad=5)
     ax_a.set_ylabel("True Positive Rate", fontsize=10.8, fontweight="bold")
     ax_a.tick_params(axis="both", labelsize=9.6)
@@ -899,7 +897,7 @@ def plot_fig4_openset(tables_dir: str, out_pdf: str) -> None:
             sub["X"], sub["Y"], color=METHOD_PALETTE[m_name], linewidth=lw,
             zorder=6 if is_ours else 4, label=f"{m_name} (AUPRC={auc_v:.3f})"
         )
-    set_nc_panel_title(ax_b, "b", "Open-set precision-recall curves", pad=12)
+    set_panel_title(ax_b, "b", "Open-set precision-recall curves", pad=12)
     ax_b.set_xlabel("Recall (Unseen Cell Types)", fontsize=10.8, fontweight="bold", labelpad=5)
     ax_b.set_ylabel("Precision (Unseen Cell Types)", fontsize=10.8, fontweight="bold")
     ax_b.set_ylim(0.02, 0.88)
@@ -916,10 +914,10 @@ def plot_fig4_openset(tables_dir: str, out_pdf: str) -> None:
         ax_c, df_os, "Dataset", "H_Score", "H_Score_Std",
         ds_order, "Method", METHODS_ORDER, METHOD_PALETTE
     )
-    set_nc_panel_title(ax_c, "c", "Open-set harmonic H-score", pad=12)
+    set_panel_title(ax_c, "c", "Open-set harmonic H-score", pad=12)
     ax_c.set_xlabel("Single-Cell Atlas", fontsize=10.8, fontweight="bold", labelpad=5)
     ax_c.set_ylabel("Open-Set Harmonic H-Score", fontsize=10.8, fontweight="bold")
-    ax_c.set_ylim(0.0, 1.06)
+    ax_c.set_ylim(0.0, 1.18)
     ax_c.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax_c.tick_params(axis="both", labelsize=9.6)
     leg_c = ax_c.legend(ncol=3, loc="upper right", fontsize=8.3, columnspacing=0.85, handletextpad=0.40, borderpad=0.35)
@@ -945,7 +943,7 @@ def plot_fig4_openset(tables_dir: str, out_pdf: str) -> None:
             marker="o", markersize=5.2 if is_ours else 4.5, linestyle=ls, linewidth=lw,
             color=METHOD_PALETTE[m_name], zorder=6 if is_ours else 4, label=lbl_m
         )
-    set_nc_panel_title(ax_d, "d", "Confidence calibration on open-set cohorts", pad=12)
+    set_panel_title(ax_d, "d", "Confidence calibration on open-set cohorts", pad=12)
     ax_d.set_xlabel("Predicted Confidence (*SingleR: correlation score)", fontsize=10.4, fontweight="bold", labelpad=5)
     ax_d.set_ylabel("Empirical Accuracy (All Test Cells)", fontsize=10.6, fontweight="bold")
     ax_d.set_xlim(0.12, 1.01)
@@ -962,7 +960,7 @@ def plot_fig4_openset(tables_dir: str, out_pdf: str) -> None:
 
 def plot_fig5_ablation_and_sensitivity(tables_dir: str, out_pdf: str) -> None:
     """
-    Figure 6 in manuscript (`fig5_ablation_and_sensitivity.pdf`):
+    Supplementary Fig. S3 (`fig5_ablation_and_sensitivity.pdf`):
     a  Module ablation across metrics (4-dataset mean ± SEM)
     b  Ablation impact on rare-subtype F1 (Oxford Navy <-> Berry Rose)
     c  Hyperparameter sensitivity surface (Warm Amber-Bronze)
@@ -1011,7 +1009,7 @@ def plot_fig5_ablation_and_sensitivity(tables_dir: str, out_pdf: str) -> None:
         errorbar="se", capsize=0.03, err_kws={"linewidth": 0.90, "color": PAL["ink_mid"]},
         alpha=0.92, zorder=3, ax=ax_a
     )
-    set_nc_panel_title(ax_a, "a", "Module ablation across metrics", pad=12)
+    set_panel_title(ax_a, "a", "Module ablation across metrics", pad=12)
     ax_a.set_xlabel("")
     ax_a.set_ylabel("4-Dataset Mean Score (± SEM)", fontsize=10.8, fontweight="bold")
     y_min_a = max(0.25, float(df_melt.groupby(["Metric", "Variant_Short"])["Score"].mean().min()) - 0.10)
@@ -1031,11 +1029,11 @@ def plot_fig5_ablation_and_sensitivity(tables_dir: str, out_pdf: str) -> None:
     ds_order = ["Pancreas", "PBMC", "Tabula Muris", "Lung COVID-19"]
     piv_ab = piv_ab.reindex(index=[v for v in variant_order if v in piv_ab.index], columns=ds_order)
     sns.heatmap(
-        piv_ab, cmap=CMAP_NC_DIV_RB, annot=True, fmt=".4f", annot_kws={"size": 9.3, "weight": "bold"},
+        piv_ab, cmap=CMAP_DIV_RB, annot=True, fmt=".4f", annot_kws={"size": 9.3, "weight": "bold"},
         linewidths=0.55, linecolor="#FFFFFF", cbar_kws={"label": "Cross-Platform Rare-F1"}, ax=ax_b
     )
     style_heatmap_annot_contrast(ax_b)
-    set_nc_panel_title(ax_b, "b", "Ablation impact on rare-subtype F1", pad=12)
+    set_panel_title(ax_b, "b", "Ablation impact on rare-subtype F1", pad=12)
     ax_b.set_xlabel("Single-Cell Atlas", fontsize=10.8, fontweight="bold", labelpad=5)
     ax_b.set_ylabel("")
     ax_b.tick_params(axis="x", labelsize=9.5)
@@ -1045,11 +1043,11 @@ def plot_fig5_ablation_and_sensitivity(tables_dir: str, out_pdf: str) -> None:
     ax_c = fig.add_subplot(gs[1, 0])
     piv_grid = df_grid.pivot(index="n_latent_pathways", columns="knn_k", values="Macro_F1")
     sns.heatmap(
-        piv_grid, cmap=CMAP_NC_AMBER, annot=True, fmt=".4f", annot_kws={"size": 9.2, "weight": "bold"},
+        piv_grid, cmap=CMAP_AMBER, annot=True, fmt=".4f", annot_kws={"size": 9.2, "weight": "bold"},
         linewidths=0.50, linecolor="#FFFFFF", cbar_kws={"label": "PBMC Cross-Platform Macro-F1"}, ax=ax_c
     )
     style_heatmap_annot_contrast(ax_c)
-    set_nc_panel_title(ax_c, "c", "Hyperparameter sensitivity surface", pad=12)
+    set_panel_title(ax_c, "c", "Hyperparameter sensitivity surface", pad=12)
     ax_c.set_xlabel("Subspace Neighborhood Size ($k$)", fontsize=10.8, fontweight="bold", labelpad=5)
     ax_c.set_ylabel("De Novo Pathway Slots ($P_{\\mathrm{latent}}$)", fontsize=10.8, fontweight="bold")
     ax_c.tick_params(axis="both", labelsize=9.6)
@@ -1064,7 +1062,7 @@ def plot_fig5_ablation_and_sensitivity(tables_dir: str, out_pdf: str) -> None:
             ax_d.plot(sub["Param_Value"], sub["Macro_F1"], marker="o", markersize=5.5, linewidth=2.4, color=c_hex, label=f"{ds_key} (Macro-F1)")
             ax_d.plot(sub["Param_Value"], sub["Rare_F1"], marker="s", markersize=5.0, linestyle="--", linewidth=1.9, color=c_hex, label=f"{ds_key} (Rare-F1)")
     ax_d.axvline(0.18, color=PAL["ink_mid"], linestyle=":", linewidth=1.45, label="Default ($m_0 = 0.18$)")
-    set_nc_panel_title(ax_d, "d", "Sensitivity to rare margin scale", pad=12)
+    set_panel_title(ax_d, "d", "Sensitivity to rare margin scale", pad=12)
     ax_d.set_xlabel("Rare-Class Margin Scale ($m_0$)", fontsize=10.8, fontweight="bold", labelpad=5)
     ax_d.set_ylabel("Cross-Platform F1 Score", fontsize=10.8, fontweight="bold")
     min_f1_d = float(min(df_m["Rare_F1"].min(), df_m["Macro_F1"].min()))
@@ -1082,10 +1080,10 @@ def plot_fig5_ablation_and_sensitivity(tables_dir: str, out_pdf: str) -> None:
 
 def plot_fig6_pathway_heatmap(tables_dir: str, out_pdf: str) -> None:
     """
-    Figure 7 in manuscript (`fig6_interpret_pathway_heatmap.pdf`):
-    a  Curated GO-BP pathway activation landscape (Oxford Navy <-> Berry Rose)
-    b  De novo latent regulon activation (Forest Pine-Teal <-> Warm Amber-Bronze)
-    c  Empirical pathway co-activation matrix (Forest Pine-Teal <-> Warm Amber-Bronze)
+    Supplementary Fig. S4 (`fig6_interpret_pathway_heatmap.pdf`):
+    a  Curated GO-BP pathway activation profile
+    b  De novo gene-program slot activation
+    c  Empirical pathway co-activation matrix
     """
     df_path = pd.read_csv(os.path.join(tables_dir, "interpret_pathway_attention.csv")).set_index("Cell_Type")
     df_denovo = pd.read_csv(os.path.join(tables_dir, "interpret_denovo_regulons.csv")).set_index("Cell_Type")
@@ -1098,28 +1096,28 @@ def plot_fig6_pathway_heatmap(tables_dir: str, out_pdf: str) -> None:
     ax_a = fig.add_subplot(gs[0, :])
     var_cols = df_path.columns[:18]
     sns.heatmap(
-        df_path[var_cols], cmap=CMAP_NC_DIV_RB, center=0.0, annot=True, fmt=".2f",
+        df_path[var_cols], cmap=CMAP_DIV_RB, center=0.0, annot=True, fmt=".2f",
         annot_kws={"size": 8.0, "weight": "bold"}, linewidths=0.40, linecolor="#FFFFFF",
         cbar_kws={"label": "Pathway Activation (Z-Score)", "pad": 0.018}, ax=ax_a
     )
     style_heatmap_annot_contrast(ax_a, cbar_labelsize=10.5, cbar_ticksize=9.2)
-    set_nc_panel_title(ax_a, "a", "Curated GO-BP pathway activation landscape", pad=12, title_size=13.2)
+    set_panel_title(ax_a, "a", "Curated GO-BP pathway activation profile", pad=12, title_size=13.2)
     ax_a.set_xlabel("")
     ax_a.set_ylabel("Immune Cell Types", fontsize=11.0, fontweight="bold")
     ax_a.tick_params(axis="x", labelsize=9.0)
     plt.setp(ax_a.get_xticklabels(), rotation=32, ha="right", rotation_mode="anchor")
     ax_a.tick_params(axis="y", rotation=0, labelsize=9.6)
 
-    # Panel b: De Novo Latent Regulon Activation Profile
+    # Panel b: De Novo Gene-Program Slot Activation Profile
     ax_b = fig.add_subplot(gs[1, 0])
-    df_denovo_disp = df_denovo.rename(columns=lambda c: str(c).replace("_", " "))
+    df_denovo_disp = df_denovo.rename(columns=lambda c: str(c).replace("Regulon_", "Slot "))
     sns.heatmap(
-        df_denovo_disp, cmap=CMAP_NC_DIV_TC, center=0.0, annot=True, fmt=".2f",
+        df_denovo_disp, cmap=CMAP_DIV_TC, center=0.0, annot=True, fmt=".2f",
         annot_kws={"size": 8.6, "weight": "bold"}, linewidths=0.45, linecolor="#FFFFFF",
         cbar_kws={"label": "De Novo Activation (Z-Score)", "pad": 0.025}, ax=ax_b
     )
     style_heatmap_annot_contrast(ax_b, cbar_labelsize=10.2, cbar_ticksize=9.0)
-    set_nc_panel_title(ax_b, "b", "De novo latent regulon activation", pad=12, title_size=13.0)
+    set_panel_title(ax_b, "b", "De novo gene-program slot activation", pad=12, title_size=13.0)
     ax_b.set_xlabel("De Novo Pathway Slots ($P_{\\mathrm{latent}}=8$)", fontsize=10.6, fontweight="bold", labelpad=6)
     ax_b.set_ylabel("Immune Cell Types", fontsize=10.6, fontweight="bold")
     ax_b.tick_params(axis="x", labelsize=9.2)
@@ -1129,12 +1127,12 @@ def plot_fig6_pathway_heatmap(tables_dir: str, out_pdf: str) -> None:
     # Panel c: Empirical Pathway Co-Activation Matrix (Pearson r across PBMC cells)
     ax_c = fig.add_subplot(gs[1, 1])
     sns.heatmap(
-        df_inter, cmap=CMAP_NC_DIV_TC, center=0.0, vmin=-1.0, vmax=1.0, annot=True, fmt=".2f",
+        df_inter, cmap=CMAP_DIV_TC, center=0.0, vmin=-1.0, vmax=1.0, annot=True, fmt=".2f",
         annot_kws={"size": 7.6, "weight": "bold"}, linewidths=0.40, linecolor="#FFFFFF",
         cbar_kws={"label": "Co-Activation (Pearson $r$)", "pad": 0.025}, ax=ax_c
     )
     style_heatmap_annot_contrast(ax_c, cbar_labelsize=10.2, cbar_ticksize=9.0)
-    set_nc_panel_title(ax_c, "c", "Empirical pathway co-activation matrix", pad=12, title_size=13.0)
+    set_panel_title(ax_c, "c", "Empirical pathway co-activation matrix", pad=12, title_size=13.0)
     ax_c.set_xlabel("GO-BP Pathway", fontsize=10.4, fontweight="bold", labelpad=6)
     ax_c.set_ylabel("GO-BP Pathway", fontsize=10.4, fontweight="bold")
     ax_c.tick_params(axis="x", labelsize=8.5)
@@ -1147,10 +1145,10 @@ def plot_fig6_pathway_heatmap(tables_dir: str, out_pdf: str) -> None:
 
 def plot_fig7_marker_dotplot(tables_dir: str, out_pdf: str) -> None:
     """
-    Figure 8 in manuscript (`fig7_interpret_marker_dotplot.pdf`):
-    a  Attributed marker expression dotplot
+    Supplementary Fig. S5 (`fig7_interpret_marker_dotplot.pdf`):
+    a  Attributed marker expression dotplot (Berry Burgundy-Rose scale)
     b  Top-2 gene attribution (*canonical)
-    c  Tripartite gene-pathway-celltype attribution graph
+    c  Tripartite biological attribution graph
     """
     df_markers = pd.read_csv(os.path.join(tables_dir, "interpret_top_marker_genes.csv"))
     df_dot = pd.read_csv(os.path.join(tables_dir, "interpret_dotplot_matrix.csv"))
@@ -1171,13 +1169,13 @@ def plot_fig7_marker_dotplot(tables_dir: str, out_pdf: str) -> None:
     sizes = [max(12.0, float(p) * 2.3) for p, g in zip(df_dot["Pct_Expressing"], df_dot["Gene_Symbol"]) if g in g_to_x]
     colors = [float(v) for v, g in zip(df_dot["Mean_LogExpr"], df_dot["Gene_Symbol"]) if g in g_to_x]
 
-    sc = ax_a.scatter(xs, ys, s=sizes, c=colors, cmap=CMAP_NC_ROSE, edgecolors=PAL["ink_mid"], linewidths=0.55, zorder=3)
+    sc = ax_a.scatter(xs, ys, s=sizes, c=colors, cmap=CMAP_ROSE, edgecolors=PAL["ink_mid"], linewidths=0.55, zorder=3)
     ax_a.set_xticks(range(len(selected_genes)))
     ax_a.set_xticklabels(selected_genes, rotation=36, ha="right", fontsize=9.4, fontweight="bold")
     ax_a.set_yticks(range(len(cell_types)))
     ax_a.set_yticklabels(cell_types, fontsize=9.6)
     ax_a.set_ylim(-0.55, len(cell_types) - 0.35)
-    set_nc_panel_title(ax_a, "a", "Attributed marker expression dotplot", pad=46)
+    set_panel_title(ax_a, "a", "Attributed marker expression dotplot", pad=46)
     ax_a.grid(linestyle=":", alpha=0.55, zorder=0)
     cbar = plt.colorbar(sc, ax=ax_a, fraction=0.03, pad=0.02)
     cbar.outline.set_edgecolor("#CBD5E1")
@@ -1233,7 +1231,7 @@ def plot_fig7_marker_dotplot(tables_dir: str, out_pdf: str) -> None:
         s2 = float(r2["Attribution_Score"])
         ax_b.text(1.015, idx - 0.19, g1, va="center", ha="left", fontsize=8.8, fontweight="bold", color=PAL["rose_dark"])
         ax_b.text(s2 + 0.015, idx + 0.20, g2, va="center", ha="left", fontsize=8.6, color=PAL["navy_dark"])
-    set_nc_panel_title(ax_b, "b", "Top-2 gene attribution (*canonical)", pad=46)
+    set_panel_title(ax_b, "b", "Top-2 gene attribution (*canonical)", pad=46)
     ax_b.set_xlabel("Normalized Two-Hop Attribution Score", fontsize=10.6, fontweight="bold", labelpad=5)
     ax_b.set_ylabel("")
     ax_b.set_xlim(0.0, 1.30)
@@ -1255,12 +1253,12 @@ def plot_fig7_marker_dotplot(tables_dir: str, out_pdf: str) -> None:
     ax_b.grid(axis="x")
     sns.despine(ax=ax_b)
 
-    # Panel c: Bottom full-width tripartite attribution graph
+    # Panel c: tripartite gene-pathway-cell-type graph
     ax_c = fig.add_subplot(gs[1, :])
     ax_c.set_xlim(0.0, 10.0)
     ax_c.set_ylim(-0.65, len(cell_types) + 0.45)
     ax_c.axis("off")
-    set_nc_panel_title(ax_c, "c", "Tripartite biological attribution graph", pad=16, title_size=13.2)
+    set_panel_title(ax_c, "c", "Tripartite biological attribution graph", pad=16, title_size=13.2)
 
     x_ct, x_pw, x_gn = 1.32, 5.02, 8.70
     ax_c.text(x_ct, len(cell_types) + 0.05, "Immune Lineage", fontsize=12.2, fontweight="bold", ha="center", color=PAL["rose_dark"])
@@ -1307,10 +1305,10 @@ def plot_fig7_marker_dotplot(tables_dir: str, out_pdf: str) -> None:
 
 def plot_fig8_manifold_and_confusion(tables_dir: str, out_pdf: str) -> None:
     r"""
-    Figure 9 in manuscript (`fig8_latent_manifold_and_confusion.pdf`):
+    Supplementary Fig. S6 (`fig8_latent_manifold_and_confusion.pdf`):
     a  Raw unaligned expression manifold
     b  scPathProto hyperspherical manifold + learned unit prototypes \mu_c
-    c  Cross-protocol latent batch mixing (7-protocol palette)
+    c  Cross-protocol latent batch mixing
     """
     df_man = pd.read_csv(os.path.join(tables_dir, "interpret_latent_embedding.csv"))
     df_cm = pd.read_csv(os.path.join(tables_dir, "interpret_confusion_matrix.csv"))
@@ -1319,7 +1317,7 @@ def plot_fig8_manifold_and_confusion(tables_dir: str, out_pdf: str) -> None:
     cm_mat = df_cm.set_index("True_Cell_Type") if "True_Cell_Type" in df_cm.columns else df_cm
 
     cell_types = list(cm_mat.index)
-    ct_color = {ct: NC_CELLTYPE_PALETTE[i % len(NC_CELLTYPE_PALETTE)] for i, ct in enumerate(cell_types)}
+    ct_color = {ct: CELLTYPE_PALETTE[i % len(CELLTYPE_PALETTE)] for i, ct in enumerate(cell_types)}
 
     fig = plt.figure(figsize=(17.8, 5.7), dpi=300)
     gs = fig.add_gridspec(1, 3, wspace=0.26)
@@ -1330,7 +1328,7 @@ def plot_fig8_manifold_and_confusion(tables_dir: str, out_pdf: str) -> None:
         data=df_man, x="Raw_TSNE_1", y="Raw_TSNE_2", hue="Cell_Type",
         hue_order=cell_types, palette=ct_color, s=18, alpha=0.82, linewidth=0, legend=False, ax=ax_a
     )
-    set_nc_panel_title(ax_a, "a", "Raw unaligned expression manifold", pad=12, title_size=12.6)
+    set_panel_title(ax_a, "a", "Raw unaligned expression manifold", pad=12, title_size=12.6)
     ax_a.set_xlabel("t-SNE 1", fontsize=11.0, fontweight="bold")
     ax_a.set_ylabel("t-SNE 2", fontsize=11.0, fontweight="bold")
     ax_a.tick_params(axis="both", labelsize=9.6)
@@ -1352,7 +1350,7 @@ def plot_fig8_manifold_and_confusion(tables_dir: str, out_pdf: str) -> None:
         marker="*", s=250, c=PAL["amber_soft"], edgecolors=PAL["amber_dark"], linewidths=1.15, zorder=10,
         label="Learned Prototype ($\\boldsymbol{\\mu}_c$)",
     )
-    set_nc_panel_title(ax_b, "b", "scPathProto hyperspherical manifold", pad=12, title_size=12.6)
+    set_panel_title(ax_b, "b", "scPathProto hyperspherical manifold", pad=12, title_size=12.6)
     ax_b.set_xlabel("t-SNE 1", fontsize=11.0, fontweight="bold")
     ax_b.set_ylabel("t-SNE 2", fontsize=11.0, fontweight="bold")
     ax_b.tick_params(axis="both", labelsize=9.6)
@@ -1360,7 +1358,7 @@ def plot_fig8_manifold_and_confusion(tables_dir: str, out_pdf: str) -> None:
     ax_b.legend_.remove()
     sns.despine(ax=ax_b)
 
-    # Panel c: scPathProto manifold colored by sequencing protocol
+    # Panel c: latent manifold colored by sequencing protocol
     ax_c = fig.add_subplot(gs[0, 2])
     batches_sorted = sorted(df_man["Batch"].unique())
     prot_color = {b: BATCH_PROTOCOL_PALETTE[i % len(BATCH_PROTOCOL_PALETTE)] for i, b in enumerate(batches_sorted)}
@@ -1368,7 +1366,7 @@ def plot_fig8_manifold_and_confusion(tables_dir: str, out_pdf: str) -> None:
         data=df_man, x="scPathProto_TSNE_1", y="scPathProto_TSNE_2", hue="Batch",
         hue_order=batches_sorted, palette=prot_color, s=18, alpha=0.80, linewidth=0, ax=ax_c
     )
-    set_nc_panel_title(ax_c, "c", "Cross-protocol latent batch mixing", pad=12, title_size=12.6)
+    set_panel_title(ax_c, "c", "Cross-protocol latent batch mixing", pad=12, title_size=12.6)
     ax_c.set_xlabel("t-SNE 1", fontsize=11.0, fontweight="bold")
     ax_c.set_ylabel("t-SNE 2", fontsize=11.0, fontweight="bold")
     ax_c.tick_params(axis="both", labelsize=9.6)
@@ -1410,7 +1408,7 @@ def plot_fig8_manifold_and_confusion(tables_dir: str, out_pdf: str) -> None:
 
 def plot_fig9_uncertainty_and_convergence(tables_dir: str, out_pdf: str) -> None:
     """
-    Figure 10 in manuscript (`fig9_uncertainty_openset_analysis.pdf`):
+    Supplementary Fig. S7 (`fig9_uncertainty_openset_analysis.pdf`):
     a  Open-set novelty score distribution + validation 95% threshold
     b  Prototype similarity vs. Dirichlet epistemic vacuity
     """
@@ -1449,7 +1447,7 @@ def plot_fig9_uncertainty_and_convergence(tables_dir: str, out_pdf: str) -> None
         tau_open, color=PAL["rose_dark"], linestyle="--", linewidth=1.65, zorder=6,
         label=f"Val 95%-Quantile Cutoff ($\\tau_{{\\mathrm{{open}}}}={tau_open:.2f}$)"
     )
-    set_nc_panel_title(axes[0], "a", "Open-set novelty score distribution", pad=12)
+    set_panel_title(axes[0], "a", "Open-set novelty score distribution", pad=12)
     axes[0].set_xlabel("")
     axes[0].set_xticks([0, 1, 2])
     axes[0].set_xticklabels(short_xtick, fontsize=9.6, fontweight="bold")
@@ -1460,7 +1458,7 @@ def plot_fig9_uncertainty_and_convergence(tables_dir: str, out_pdf: str) -> None
     axes[0].grid(axis="y")
     sns.despine(ax=axes[0])
 
-    # Panel b: 2D Prototype Cosine vs. Epistemic Vacuity Landscape
+    # Panel b: prototype cosine similarity vs Dirichlet vacuity
     df_unc_leg = df_unc.copy()
     leg_map = {g: f"{g} (n={counts_map.get(g, 0)})" for g in grp_order}
     df_unc_leg["Group_N"] = df_unc_leg["Group"].map(leg_map)
@@ -1470,7 +1468,7 @@ def plot_fig9_uncertainty_and_convergence(tables_dir: str, out_pdf: str) -> None
         data=df_unc_leg, x="Max_Prototype_Cosine", y="Dirichlet_Vacuity", hue="Group_N",
         hue_order=leg_order, palette=leg_pal, s=30, alpha=0.84, edgecolor="#FFFFFF", linewidth=0.35, ax=axes[1]
     )
-    set_nc_panel_title(axes[1], "b", "Prototype similarity vs. vacuity", pad=12)
+    set_panel_title(axes[1], "b", "Prototype similarity vs. vacuity", pad=12)
     axes[1].set_xlabel("Max Prototype Cosine Similarity", fontsize=11.0, fontweight="bold", labelpad=5)
     axes[1].set_ylabel("Dirichlet Epistemic Vacuity ($u_i = C/S_i$)", fontsize=11.0, fontweight="bold")
     axes[1].tick_params(axis="both", labelsize=9.6)
@@ -1483,21 +1481,20 @@ def plot_fig9_uncertainty_and_convergence(tables_dir: str, out_pdf: str) -> None
     plt.tight_layout(w_pad=3.2)
     save_pdf_and_png(fig, out_pdf)
     plt.close(fig)
-
-
-# Batch figure generation
+# Render all 9 figures from CSV tables
 def generate_all_paper_figures(
     tables_dir: str = "results/tables",
     out_figs_dir: str = "figures",
-    paper_figs_dir: str = "figures",
+    paper_figs_dir: str = "results/figures",
 ) -> List[str]:
-    """Render figures `fig1`..`fig9` from CSV tables in `tables_dir`."""
+    """
+    Render fig1..fig9 from `tables_dir` into `out_figs_dir` and `paper_figs_dir`.
+    """
     ws_root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-    sync_dirs = list(dict.fromkeys([
+    sync_dirs = [
         os.path.abspath(paper_figs_dir),
         os.path.join(ws_root, "figures"),
-        os.path.join(ws_root, "results", "figures"),
-    ]))
+    ]
     out_figs_abs = os.path.abspath(out_figs_dir)
     if out_figs_abs not in sync_dirs:
         sync_dirs.append(out_figs_abs)
@@ -1525,7 +1522,7 @@ def generate_all_paper_figures(
             if os.path.abspath(out_path) != os.path.abspath(target_path):
                 shutil.copy2(out_path, target_path)
         generated_paths.append(out_path)
-        print(f"  [OK] Saved {fname}")
+        print(f"  [OK] Rendered figure: {fname}")
 
     return generated_paths
 
@@ -1535,9 +1532,9 @@ if __name__ == "__main__":
     ws_root = os.path.abspath(os.path.join(script_dir, ".."))
     default_tables = os.path.join(ws_root, "results", "tables")
     default_figs = os.path.join(ws_root, "figures")
-    default_paper_figs = os.path.join(ws_root, "figures")
+    default_paper_figs = os.path.join(ws_root, "results", "figures")
 
-    parser = argparse.ArgumentParser(description="Render benchmark and interpretability figures (fig1-fig9).")
+    parser = argparse.ArgumentParser(description="Render multi-panel vector PDF figures from benchmark CSV tables.")
     parser.add_argument("--tables_dir", type=str, default=default_tables)
     parser.add_argument("--out_figs_dir", type=str, default=default_figs)
     parser.add_argument("--paper_figs_dir", type=str, default=default_paper_figs)

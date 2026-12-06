@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-Collect and archive benchmark outputs (CSV tables, cell-type-by-batch counts,
-logs, and Markdown summary digest) into `.zip` and `.tar.gz` bundles.
-"""
+"""Package benchmark CSV outputs, logs, and summary tables into .zip and .tar.gz archives."""
 
 import argparse
 import glob
@@ -16,10 +13,10 @@ from typing import List, Tuple
 import pandas as pd
 
 
-def generate_paper_results_digest(results_dir: str, processed_dir: str) -> str:
-    digest_path = os.path.join(results_dir, "PAPER_RESULTS_DIGEST.md")
+def generate_results_summary(results_dir: str, processed_dir: str) -> str:
+    digest_path = os.path.join(results_dir, "RESULTS_SUMMARY.md")
     lines: List[str] = [
-        "# Real-Benchmark Experimental Results Digest",
+        "# Benchmark Results Summary",
         "",
         f"Generated at: `{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}`",
         "",
@@ -54,7 +51,7 @@ def create_results_archives(
     out_prefix: str = "scPathProto_results_bundle",
 ) -> Tuple[str, str]:
     os.makedirs(results_dir, exist_ok=True)
-    generate_paper_results_digest(results_dir, processed_dir)
+    generate_results_summary(results_dir, processed_dir)
 
     files_to_pack: List[str] = []
     patterns = [
@@ -93,7 +90,7 @@ def create_results_archives(
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="Package real-benchmark experimental results for download")
+    ap = argparse.ArgumentParser(description="Package benchmark results into archive files")
     ap.add_argument("--results_dir", type=str, default="results/real_benchmark")
     ap.add_argument("--processed_dir", type=str, default="data/real/processed")
     ap.add_argument("--out_prefix", type=str, default="scPathProto_results_bundle")

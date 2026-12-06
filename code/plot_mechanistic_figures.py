@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Render mechanistic interpretability and cross-platform stability figures
-(`fig10_causal_faithfulness.pdf`, `fig11_cross_platform_mechanism.pdf`)
-from CSV tables in `results/tables/`.
+plot_mechanistic_figures.py
+
+Renders mechanistic figures from CSV outputs:
+  - `fig10_causal_faithfulness.pdf` (gene/pathway knock-out and counterfactual swap)
+  - `fig11_cross_platform_mechanism.pdf` (biological/batch SNR and single-cell error analysis)
 """
 
 from __future__ import annotations
@@ -23,8 +25,7 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from matplotlib.patches import Rectangle
 from matplotlib.transforms import offset_copy
-
-# Global matplotlib settings
+# Matplotlib styling
 plt.rcParams.update(
     {
         "pdf.fonttype": 42,
@@ -57,45 +58,44 @@ plt.rcParams.update(
         "legend.framealpha": 0.94,
     }
 )
-
-# Shared color palette
+# Color palette
 PAL = {
-    # Burgundy-rose
+    # Rose tones
     "rose_dark": "#914153",
     "rose_mid": "#BC6E80",
     "rose_soft": "#DDAAB7",
     "rose_sub": "#F2E2E6",
     "rose_bg": "#FAF3F5",
     "rose_edge": "#DFB6C0",
-    # Navy-blue
+    # Navy tones
     "navy_dark": "#2E4D72",
     "navy_mid": "#4E769E",
     "navy_cerulean": "#5186A8",
     "navy_sub": "#DFECF3",
     "navy_bg": "#F4F8FC",
     "navy_edge": "#B7CFE2",
-    # Teal
+    # Teal tones
     "teal_dark": "#2D6B64",
     "teal_mid": "#43877E",
     "teal_sage": "#76A89D",
     "teal_sub": "#D6ECE8",
     "teal_bg": "#F2FAF8",
     "teal_edge": "#A9D3CB",
-    # Purple
+    # Purple tones
     "iris_dark": "#5E468A",
     "iris_mid": "#7862A8",
     "iris_soft": "#B1A3D4",
     "iris_sub": "#E5E0F5",
     "iris_bg": "#F6F4FC",
     "iris_edge": "#C5B9E0",
-    # Amber
+    # Amber tones
     "amber_dark": "#9D6833",
     "amber_mid": "#C28B4E",
     "amber_soft": "#DFBA88",
     "amber_sub": "#F4EBD7",
     "amber_bg": "#FAF5EA",
     "amber_edge": "#DEC59D",
-    # Slate neutrals
+    # Neutral tones
     "slate_mid": "#8A99AD",
     "slate_muted": "#9AA6B5",
     "slate_light": "#E8EEF4",
@@ -113,11 +113,11 @@ SYNC_DIRS = [
 
 
 def _fmt_minus(s: str) -> str:
-    """Replace ASCII hyphen with Unicode minus sign."""
+    """Replace ASCII minus sign with typographic Unicode minus U+2212."""
     return s.replace("-", "\u2212")
 
 
-def add_nc_panel_header(
+def add_panel_header(
     ax,
     letter: str,
     title: str,
@@ -126,7 +126,7 @@ def add_nc_panel_header(
     title_fs: float = 12.8,
     title_dx_pts: float = 17.5,
 ) -> None:
-    """Place bold lowercase panel label and title above axes."""
+    """Render bold lowercase panel letter and title."""
     fig = ax.figure
     t_let = offset_copy(ax.transAxes, fig=fig, x=0.0, y=pad_pts, units="points")
     t_tit = offset_copy(ax.transAxes, fig=fig, x=title_dx_pts, y=pad_pts, units="points")
@@ -159,7 +159,7 @@ def add_nc_panel_header(
 
 
 def remove_bar_borders(ax) -> None:
-    """Remove edge lines from bar patches and legend patches."""
+    """Remove edges from bar and legend patches."""
     for patch in ax.patches:
         if isinstance(patch, Rectangle):
             patch.set_edgecolor("none")
@@ -184,7 +184,7 @@ def _save_and_sync(fig, fname: str) -> List[str]:
     out_png = os.path.splitext(out_pdf)[0] + ".png"
 
     fig.savefig(out_pdf, format="pdf", facecolor="#FFFFFF", bbox_inches="tight", pad_inches=0.06)
-    fig.savefig(out_png, format="png", dpi=260, facecolor="#FFFFFF", bbox_inches="tight", pad_inches=0.06)
+    fig.savefig(out_png, format="png", dpi=300, facecolor="#FFFFFF", bbox_inches="tight", pad_inches=0.06)
 
     synced = []
     for d in SYNC_DIRS:
@@ -206,8 +206,7 @@ def plot_fig10_causal_faithfulness() -> None:
 
     fig = plt.figure(figsize=(15.4, 9.6), dpi=300)
     gs = fig.add_gridspec(2, 2, hspace=0.40, wspace=0.32)
-
-    # Panel a: Surgical gene knock-out faithfulness (PBMC 10Xv2 -> 10Xv3)
+    # Panel a: targeted gene knockout (PBMC)
     ax_a = fig.add_subplot(gs[0, 0])
     sub_pbmc = df_gko[df_gko["Atlas"] == "PBMC"]
 
@@ -244,7 +243,7 @@ def plot_fig10_causal_faithfulness() -> None:
                 zorder=2,
             )
 
-    # Clean vertical gap arrow at K=150
+    # Gap annotation at K=150
     y_top_150 = float(
         sub_pbmc[(sub_pbmc["Condition"] == "Top-Attributed KO") & (sub_pbmc["K_Genes"] == 150)]["Macro_F1"].iloc[0]
     )
@@ -289,7 +288,7 @@ def plot_fig10_causal_faithfulness() -> None:
         zorder=6,
     )
 
-    add_nc_panel_header(ax_a, "a", "Surgical gene knock-out faithfulness (PBMC)")
+    add_panel_header(ax_a, "a", "Targeted gene knock-out faithfulness (PBMC)")
     ax_a.set_xlabel("Knocked-Out Genes per Cell ($K$)", fontsize=11.0, fontweight="bold")
     ax_a.set_ylabel("Cross-Platform Macro-F1", fontsize=11.0, fontweight="bold")
     ax_a.set_xticks([0, 20, 40, 80, 150])
@@ -298,7 +297,6 @@ def plot_fig10_causal_faithfulness() -> None:
     ax_a.legend(loc="lower left", fontsize=9.2, framealpha=0.95)
     ax_a.grid(True)
     sns.despine(ax=ax_a)
-
     # Panel b: Epistemic vacuity surge under gene KO (PBMC & Pancreas)
     ax_b = fig.add_subplot(gs[0, 1])
     for atlas, col_top, col_rnd, col_fill, mk, lbl_prefix in [
@@ -370,7 +368,7 @@ def plot_fig10_causal_faithfulness() -> None:
                 zorder=6,
             )
 
-    add_nc_panel_header(ax_b, "b", "Epistemic vacuity surge under gene KO")
+    add_panel_header(ax_b, "b", "Epistemic vacuity surge under gene KO")
     ax_b.set_xlabel("Knocked-Out Genes per Cell ($K$)", fontsize=11.0, fontweight="bold")
     ax_b.set_ylabel("Mean Dirichlet Vacuity ($u_i = C / S_i$)", fontsize=11.0, fontweight="bold")
     ax_b.set_xticks([0, 20, 40, 80, 150])
@@ -379,7 +377,6 @@ def plot_fig10_causal_faithfulness() -> None:
     ax_b.legend(loc="upper left", fontsize=8.9, ncol=1, framealpha=0.95)
     ax_b.grid(True)
     sns.despine(ax=ax_b)
-
     # Panel c: Curated GO-BP pathway-level knock-out (PBMC)
     ax_c = fig.add_subplot(gs[1, 0])
     ax_c2 = ax_c.twinx()
@@ -446,7 +443,7 @@ def plot_fig10_causal_faithfulness() -> None:
     )
     lns_c.extend([ln_v1, ln_v2])
 
-    # Annotate k_pw=20 gene count and drop cleanly in lower-right open space
+    # Annotate k_pw=20 drop
     f1_20 = float(s_ptop[s_ptop["K_Pathways"] == 20]["Macro_F1"].iloc[0])
     f1_0 = float(s_ptop[s_ptop["K_Pathways"] == 0]["Macro_F1"].iloc[0])
     g_20 = float(s_ptop[s_ptop["K_Pathways"] == 20]["Mean_Perturbed_Genes"].iloc[0])
@@ -464,7 +461,7 @@ def plot_fig10_causal_faithfulness() -> None:
         zorder=6,
     )
 
-    add_nc_panel_header(ax_c, "c", "Curated GO-BP pathway knock-out (PBMC)")
+    add_panel_header(ax_c, "c", "Curated GO-BP pathway knock-out (PBMC)")
     ax_c.set_xlabel("Knocked-Out GO-BP Pathways ($k_{\\mathrm{pw}}$)", fontsize=11.0, fontweight="bold")
     ax_c.set_ylabel("Cross-Platform Macro-F1", fontsize=11.0, fontweight="bold")
     ax_c2.set_ylabel("Mean Dirichlet Vacuity ($u_i$)", fontsize=11.0, fontweight="bold", color=PAL["iris_dark"])
@@ -476,11 +473,10 @@ def plot_fig10_causal_faithfulness() -> None:
 
     ax_c.set_xticks([0, 2, 5, 10, 20])
     ax_c.set_xlim(-0.8, 21.6)
-    ax_c.set_ylim(0.49, 1.005)
-    ax_c2.set_ylim(0.03, 0.305)
+    ax_c.set_ylim(0.42, 1.01)
+    ax_c2.set_ylim(0.00, 0.305)
     ax_c.grid(True)
-    ax_c.legend(lns_c, [l.get_label() for l in lns_c], loc="lower left", fontsize=8.4, framealpha=0.95)
-
+    ax_c.legend(lns_c, [l.get_label() for l in lns_c], loc="lower left", fontsize=8.0, borderpad=0.28, labelspacing=0.26, framealpha=0.95)
     # Panel d: Counterfactual lineage swap trajectory (CD14+ Mono -> B cell)
     ax_d = fig.add_subplot(gs[1, 1])
     ax_d2 = ax_d.twinx()
@@ -538,31 +534,31 @@ def plot_fig10_causal_faithfulness() -> None:
     ax_d2.annotate(
         f"{v_pk / v_0:.1f}$\\times$ Vacuity Ridge\n($u_i = {v_pk:.3f}$ at $\\alpha={a_pk:.1f}$)",
         xy=(a_pk, v_pk),
-        xytext=(0.45, 0.438),
-        fontsize=9.4,
+        xytext=(0.76, 0.492),
+        fontsize=9.2,
         fontweight="bold",
         color=PAL["iris_dark"],
         ha="center",
-        bbox=dict(boxstyle="round,pad=0.35", facecolor=PAL["iris_bg"], edgecolor=PAL["iris_edge"], lw=1.0),
-        arrowprops=dict(arrowstyle="->", color=PAL["iris_dark"], lw=1.4, connectionstyle="arc3,rad=-0.12"),
+        bbox=dict(boxstyle="round,pad=0.33", facecolor=PAL["iris_bg"], edgecolor=PAL["iris_edge"], lw=1.0),
+        arrowprops=dict(arrowstyle="->", color=PAL["iris_dark"], lw=1.4, connectionstyle="arc3,rad=0.14"),
         zorder=7,
     )
 
     ax_d.text(
         0.025,
         0.55,
-        f"Perturbed: {n_sw_g} genes ({pct_sw:.1f}% HVGs)\nUntouched: {100.0 - pct_sw:.1f}% transcriptome",
+        f"Perturbed: {n_sw_g} genes ({pct_sw:.1f}% HVGs)\nUntouched: {100.0 - pct_sw:.1f}% HVGs",
         transform=ax_d.transAxes,
-        fontsize=9.1,
+        fontsize=9.0,
         fontweight="bold",
         color=PAL["navy_dark"],
         ha="left",
         va="center",
-        bbox=dict(boxstyle="round,pad=0.34", facecolor=PAL["navy_bg"], edgecolor=PAL["navy_edge"], lw=1.0),
+        bbox=dict(boxstyle="round,pad=0.32", facecolor=PAL["navy_bg"], edgecolor=PAL["navy_edge"], lw=1.0),
         zorder=6,
     )
 
-    add_nc_panel_header(ax_d, "d", "Counterfactual swap (CD14+ Mono $\\to$ B cell)")
+    add_panel_header(ax_d, "d", "Counterfactual swap (CD14+ Mono $\\to$ B cell)", pad_pts=28.0)
     ax_d.set_xlabel("Interpolation Weight ($\\alpha$) on Attributed Lineage Genes", fontsize=11.0, fontweight="bold")
     ax_d.set_ylabel("Predicted Class Probability", fontsize=11.0, fontweight="bold")
     ax_d2.set_ylabel("Dirichlet Epistemic Vacuity ($u_i$)", fontsize=11.0, fontweight="bold", color=PAL["iris_dark"])
@@ -574,14 +570,18 @@ def plot_fig10_causal_faithfulness() -> None:
 
     ax_d.set_xlim(-0.04, 1.04)
     ax_d.set_ylim(-0.03, 1.06)
-    ax_d2.set_ylim(0.0, 0.505)
+    ax_d2.set_ylim(0.0, 0.565)
     ax_d.grid(True)
     ax_d.legend(
         [l1, l2, l3],
         [l1.get_label(), l2.get_label(), l3.get_label()],
-        loc="center left",
-        bbox_to_anchor=(0.015, 0.30),
-        fontsize=9.0,
+        loc="lower center",
+        bbox_to_anchor=(0.50, 1.015),
+        ncol=3,
+        fontsize=8.3,
+        columnspacing=0.85,
+        handletextpad=0.40,
+        borderpad=0.25,
         framealpha=0.95,
     )
 
@@ -609,7 +609,6 @@ def plot_fig11_cross_platform_mechanism() -> None:
 
     fig = plt.figure(figsize=(15.8, 9.8), dpi=300)
     gs = fig.add_gridspec(2, 2, hspace=0.40, wspace=0.34)
-
     # Panel a: Biological vs. batch variance across 7 PBMC protocols
     ax_a = fig.add_subplot(gs[0, 0])
     sub_p = df_snr[df_snr["Atlas"] == "PBMC"]
@@ -685,7 +684,7 @@ def plot_fig11_cross_platform_mechanism() -> None:
         zorder=8,
     )
 
-    add_nc_panel_header(ax_a, "a", "Biological vs. batch variance (7 PBMC protocols)")
+    add_panel_header(ax_a, "a", "Biological vs. batch variance (7 PBMC protocols)")
     ax_a.set_xlabel("Technical Batch Variance Explained ($R^2_{\\mathrm{batch}}$)", fontsize=10.8, fontweight="bold")
     ax_a.set_ylabel("Biological Cell-Type Variance Explained ($R^2_{\\mathrm{bio}}$)", fontsize=10.8, fontweight="bold")
     ax_a.set_xlim(-0.008, 0.365)
@@ -693,7 +692,6 @@ def plot_fig11_cross_platform_mechanism() -> None:
     ax_a.legend(loc="upper right", fontsize=8.9, framealpha=0.95)
     ax_a.grid(True)
     sns.despine(ax=ax_a)
-
     # Panel b: Biological-to-batch SNR across PBMC & Pancreas (log-scale)
     ax_b = fig.add_subplot(gs[0, 1])
     df_snr_plot = df_snr.copy()
@@ -743,8 +741,8 @@ def plot_fig11_cross_platform_mechanism() -> None:
     ax_b.axhline(1.0, color=PAL["spine"], linestyle="--", linewidth=1.2, zorder=1)
     ax_b.text(1.48, 0.78, "Bio = Batch", fontsize=8.8, fontweight="bold", color=PAL["ink_mid"], ha="right", va="top")
 
-    # Clean statistical brackets with exact two-sided Mann-Whitney U p-values & fold-gains
-    # Placed above Pancreas HVG upper whisker (1,269.0)
+    # Mann-Whitney U p-value brackets
+    # Bracket above Pancreas HVG upper whisker
     bracket_specs = [
         (0, 2500.0, f"8.67$\\times$ median (10.58 vs. 1.22)\n{p_pbmc_two_tex}"),
         (1, 2500.0, f"1.50$\\times$ median (9.63 vs. 6.40)\n{p_panc_two_tex}"),
@@ -763,7 +761,7 @@ def plot_fig11_cross_platform_mechanism() -> None:
             color=PAL["ink_dark"],
         )
 
-    add_nc_panel_header(ax_b, "b", "Biological-to-batch SNR (PBMC & Pancreas)")
+    add_panel_header(ax_b, "b", "Biological-to-batch SNR (PBMC & Pancreas)")
     ax_b.set_xlabel("")
     ax_b.set_ylabel("Bio / Batch SNR ($R^2_{\\mathrm{bio}} / (R^2_{\\mathrm{batch}} + 10^{-4})$)", fontsize=10.6, fontweight="bold")
     ax_b.tick_params(axis="x", labelsize=10.0)
@@ -777,7 +775,6 @@ def plot_fig11_cross_platform_mechanism() -> None:
     ax_b.set_axisbelow(True)
     ax_b.grid(axis="y")
     sns.despine(ax=ax_b)
-
     # Panel c: Droplet-to-plate (10x v2 -> Smart-Seq2) rescue dissection
     ax_c = fig.add_subplot(gs[1, 0])
     short_ct = {
@@ -819,10 +816,10 @@ def plot_fig11_cross_platform_mechanism() -> None:
             color=PAL["teal_dark"] if col == PAL["teal_mid"] else PAL["ink_mid"],
         )
 
-    # Subtle separator between Rescued (4 rows) and Opposite (2 rows)
+    # Separator between rescued and opposite rows
     ax_c.axhline(3.5, color=PAL["spine"], linestyle="--", linewidth=1.0, alpha=0.75, zorder=2)
 
-    # Summary box in lower-right open space
+    # Summary box
     ax_c.text(
         0.985,
         0.05,
@@ -848,13 +845,12 @@ def plot_fig11_cross_platform_mechanism() -> None:
     ax_c.set_yticks(y_pos)
     ax_c.set_yticklabels(labels_c, fontsize=9.4, fontweight="bold")
     ax_c.set_xlim(0, 45.5)
-    add_nc_panel_header(ax_c, "c", "10x v2 $\\to$ Smart-seq2 error-correction dissection")
-    ax_c.set_xlabel("Discrepant Cells (Single-Cell Pairwise Audit)", fontsize=10.8, fontweight="bold")
+    add_panel_header(ax_c, "c", "10x v2 $\\to$ Smart-seq2 error-correction dissection")
+    ax_c.set_xlabel("Discrepant Cells (Pairwise Comparison vs. SVM)", fontsize=10.8, fontweight="bold")
     ax_c.set_axisbelow(True)
     ax_c.grid(axis="x")
     remove_bar_borders(ax_c)
     sns.despine(ax=ax_c)
-
     # Panel d: Cross-protocol rescue advantage across all 7 PBMC chemistries
     ax_d = fig.add_subplot(gs[1, 1])
     df_ec_s = df_ec.sort_values("Acc_Diff_pp", ascending=False).reset_index(drop=True)
@@ -912,7 +908,7 @@ def plot_fig11_cross_platform_mechanism() -> None:
     ax_d.set_yticklabels(prot_ylabels, fontsize=9.2, fontweight="bold")
     ax_d.set_xlim(-8.8, 44.0)
     ax_d.set_xticks([-5, 0, 5, 10, 15, 20, 25, 30, 35, 40])
-    add_nc_panel_header(ax_d, "d", "Cross-protocol advantage across 7 PBMC chemistries")
+    add_panel_header(ax_d, "d", "Cross-protocol advantage across 7 PBMC chemistries")
     ax_d.set_xlabel("Accuracy Gain: scPathProto $-$ SVM (percentage points, pp)", fontsize=10.6, fontweight="bold")
     ax_d.set_axisbelow(True)
     ax_d.grid(axis="x")

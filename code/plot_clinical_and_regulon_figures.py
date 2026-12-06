@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Render clinical COVID-19 macrophage reprogramming and PBMC de novo regulon
-figures (`fig12_covid_clinical_discovery.pdf`, `fig13_denovo_regulon_decoding.pdf`)
-from CSV tables in `results/tables/`.
+plot_clinical_and_regulon_figures.py
+
+Renders multi-panel vector PDF and 300-DPI PNG figures from CSV outputs:
+  - `fig12_covid_clinical_discovery.pdf` (Lung COVID-19 macrophage trajectory and substate vacuity)
+  - `fig13_denovo_regulon_decoding.pdf` (PBMC de novo gene-program decoding and conservation)
 """
 
 from __future__ import annotations
@@ -25,8 +27,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 from matplotlib.transforms import offset_copy
-
-# Global matplotlib settings
+# Matplotlib styling
 plt.rcParams.update(
     {
         "pdf.fonttype": 42,
@@ -59,45 +60,44 @@ plt.rcParams.update(
         "legend.framealpha": 0.94,
     }
 )
-
-# Shared color palette
+# Color palette and colormaps
 PAL = {
-    # Burgundy-rose
+    # Rose tones
     "rose_dark": "#914153",
     "rose_mid": "#BC6E80",
     "rose_soft": "#DDAAB7",
     "rose_sub": "#F2E2E6",
     "rose_bg": "#FAF3F5",
     "rose_edge": "#DFB6C0",
-    # Navy-blue
+    # Navy tones
     "navy_dark": "#2E4D72",
     "navy_mid": "#4E769E",
     "navy_cerulean": "#5186A8",
     "navy_sub": "#DFECF3",
     "navy_bg": "#F4F8FC",
     "navy_edge": "#B7CFE2",
-    # Teal
+    # Teal tones
     "teal_dark": "#2D6B64",
     "teal_mid": "#43877E",
     "teal_sage": "#76A89D",
     "teal_sub": "#D6ECE8",
     "teal_bg": "#F2FAF8",
     "teal_edge": "#A9D3CB",
-    # Purple
+    # Purple tones
     "iris_dark": "#5E468A",
     "iris_mid": "#7862A8",
     "iris_soft": "#B1A3D4",
     "iris_sub": "#E5E0F5",
     "iris_bg": "#F6F4FC",
     "iris_edge": "#C5B9E0",
-    # Amber
+    # Amber tones
     "amber_dark": "#9D6833",
     "amber_mid": "#C28B4E",
     "amber_soft": "#DFBA88",
     "amber_sub": "#F4EBD7",
     "amber_bg": "#FAF5EA",
     "amber_edge": "#DEC59D",
-    # Slate neutrals
+    # Neutral tones
     "slate_mid": "#8A99AD",
     "slate_muted": "#9AA6B5",
     "slate_light": "#E8EEF4",
@@ -106,17 +106,17 @@ PAL = {
     "spine": "#8B9BB0",
 }
 
-CMAP_NC_DIV_RB = LinearSegmentedColormap.from_list(
-    "nc_div_rb", ["#2E4D72", "#9EBAD4", "#F8FAFC", "#DDAAB7", "#914153"], N=256
+CMAP_DIV_RB = LinearSegmentedColormap.from_list(
+    "scpathproto_div_rb", ["#2E4D72", "#9EBAD4", "#F8FAFC", "#DDAAB7", "#914153"], N=256
 )
-CMAP_NC_ROSE = LinearSegmentedColormap.from_list(
-    "nc_rose", ["#FAF3F5", "#F2E2E6", "#DDAAB7", "#BC6E80", "#914153"], N=256
+CMAP_ROSE = LinearSegmentedColormap.from_list(
+    "scpathproto_rose", ["#FAF3F5", "#F2E2E6", "#DDAAB7", "#BC6E80", "#914153"], N=256
 )
-CMAP_NC_AMBER = LinearSegmentedColormap.from_list(
-    "nc_amber", ["#FAF5EA", "#F4EBD7", "#DFBA88", "#C28B4E", "#9D6833"], N=256
+CMAP_AMBER = LinearSegmentedColormap.from_list(
+    "scpathproto_amber", ["#FAF5EA", "#F4EBD7", "#DFBA88", "#C28B4E", "#9D6833"], N=256
 )
-CMAP_NC_TEAL_NAVY = LinearSegmentedColormap.from_list(
-    "nc_teal_navy", ["#F5F9EE", "#DBE9D8", "#8BBCC3", "#5186A8", "#2E4D72"], N=256
+CMAP_TEAL_NAVY = LinearSegmentedColormap.from_list(
+    "scpathproto_teal_navy", ["#F5F9EE", "#DBE9D8", "#8BBCC3", "#5186A8", "#2E4D72"], N=256
 )
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -128,11 +128,11 @@ SYNC_DIRS = [
 
 
 def _fmt_minus(s: str) -> str:
-    """Replace ASCII hyphen with Unicode minus sign."""
+    """Replace ASCII minus sign with typographic Unicode minus U+2212."""
     return s.replace("-", "\u2212")
 
 
-def add_nc_panel_header(
+def add_panel_header(
     ax,
     letter: str,
     title: str,
@@ -141,7 +141,7 @@ def add_nc_panel_header(
     title_fs: float = 12.8,
     title_dx_pts: float = 17.5,
 ) -> None:
-    """Place bold lowercase panel label and title above axes."""
+    """Render bold lowercase panel letter and title."""
     fig = ax.figure
     t_let = offset_copy(ax.transAxes, fig=fig, x=0.0, y=pad_pts, units="points")
     t_tit = offset_copy(ax.transAxes, fig=fig, x=title_dx_pts, y=pad_pts, units="points")
@@ -174,7 +174,7 @@ def add_nc_panel_header(
 
 
 def remove_bar_borders(ax) -> None:
-    """Remove edge lines from bar patches and legend patches."""
+    """Remove edges from bar and legend patches."""
     for patch in ax.patches:
         if isinstance(patch, Rectangle):
             patch.set_edgecolor("none")
@@ -193,7 +193,7 @@ def remove_bar_borders(ax) -> None:
 
 
 def style_heatmap_annot_contrast(ax, lum_threshold: float = 0.44) -> None:
-    """Set heatmap cell text color based on background luminance."""
+    """Set heatmap annotation text color by cell luminance."""
     if not ax.collections:
         return
     mesh = ax.collections[0]
@@ -216,7 +216,7 @@ def _save_and_sync(fig, fname: str) -> List[str]:
     out_png = os.path.splitext(out_pdf)[0] + ".png"
 
     fig.savefig(out_pdf, format="pdf", facecolor="#FFFFFF", bbox_inches="tight", pad_inches=0.06)
-    fig.savefig(out_png, format="png", dpi=260, facecolor="#FFFFFF", bbox_inches="tight", pad_inches=0.06)
+    fig.savefig(out_png, format="png", dpi=300, facecolor="#FFFFFF", bbox_inches="tight", pad_inches=0.06)
 
     synced = []
     for d in SYNC_DIRS:
@@ -238,20 +238,19 @@ def plot_fig12_covid_clinical_discovery() -> None:
 
     fig = plt.figure(figsize=(16.0, 10.2), dpi=300)
     gs = fig.add_gridspec(2, 2, width_ratios=[1.24, 1.0], height_ratios=[1.06, 1.0], hspace=0.42, wspace=0.33)
-
     # Panel a: Macrophage GO-BP reprogramming across 13 COVID-19 donors
     ax_a = fig.add_subplot(gs[0, 0])
     donors = ["HC1", "HC2", "HC3", "HC4", "M1", "M2", "M3", "S1", "S2", "S3", "S4", "S5", "S6"]
     mat_df = df_pw.set_index("Pathway_Display")[donors]
 
-    # Clean typographic annotation strings (avoid "-0.0", use U+2212 minus)
+    # Format annotation strings with Unicode minus
     annot_df = mat_df.map(
         lambda v: "0.0" if abs(round(float(v), 1)) == 0.0 else _fmt_minus(f"{float(v):.1f}")
     )
 
     hm = sns.heatmap(
         mat_df,
-        cmap=CMAP_NC_DIV_RB,
+        cmap=CMAP_DIV_RB,
         center=0.0,
         vmin=-1.4,
         vmax=6.2,
@@ -309,7 +308,7 @@ def plot_fig12_covid_clinical_discovery() -> None:
             zorder=5,
         )
 
-    add_nc_panel_header(ax_a, "a", "Macrophage GO-BP reprogramming across 13 donors", pad_pts=45.0)
+    add_panel_header(ax_a, "a", "Macrophage GO-BP reprogramming across 13 donors", pad_pts=45.0)
     ax_a.set_xlabel("Patient Donor (Macrophages, $N = 49{,}417$)", fontsize=10.8, fontweight="bold")
     ax_a.set_ylabel("")
     ax_a.tick_params(axis="x", rotation=0, labelsize=9.2)
@@ -318,7 +317,6 @@ def plot_fig12_covid_clinical_discovery() -> None:
         lbl.set_fontweight("bold")
     for lbl in ax_a.get_yticklabels():
         lbl.set_fontweight("bold")
-
     # Panel b: Macrophage epistemic novelty & prototype drift across severity
     ax_b = fig.add_subplot(gs[0, 1])
     ax_b2 = ax_b.twinx()
@@ -358,7 +356,7 @@ def plot_fig12_covid_clinical_discovery() -> None:
         zorder=5,
     )
 
-    # Overlay all 13 individual donors with clean horizontal offsets
+    # Plot per-donor points
     for si, sev in enumerate(sev_order):
         sub_d = don_df[don_df["Severity"] == sev]
         offs = np.linspace(-0.08, 0.08, len(sub_d))
@@ -384,7 +382,7 @@ def plot_fig12_covid_clinical_discovery() -> None:
             zorder=4,
         )
 
-    # Quantitative summary callout boxes
+    # Summary callout annotations
     ax_b.annotate(
         "1.87$\\times$ Novelty Surge\n(0.069 $\\to$ 0.129)\nDonor $\\rho = +0.76$, $p = 0.0028$",
         xy=(2.0 - 0.06, nov_means[2]),
@@ -446,8 +444,7 @@ def plot_fig12_covid_clinical_discovery() -> None:
         borderpad=0.30,
         framealpha=0.95,
     )
-    add_nc_panel_header(ax_b, "b", "Epistemic novelty & prototype drift across severity", pad_pts=45.0)
-
+    add_panel_header(ax_b, "b", "Epistemic novelty & prototype drift across severity", pad_pts=45.0)
     # Panel c: Pathological marker correlations inside Severe macrophages
     ax_c = fig.add_subplot(gs[1, 0])
     df_cor_s = df_cor.sort_values("Spearman_Vacuity_R", ascending=False).reset_index(drop=True)
@@ -474,18 +471,24 @@ def plot_fig12_covid_clinical_discovery() -> None:
 
     for yi, (v_r, n_r) in enumerate(zip(rv, rn)):
         v_txt = _fmt_minus(f"{v_r:+.3f}")
-        if v_r >= 0:
-            x_txt = max(v_r, n_r) + 0.009
-            ax_c.text(x_txt, yi, v_txt, va="center", ha="left", fontsize=9.1, fontweight="bold", color=PAL["rose_dark"])
+        if v_r >= 0.10:
+            # Place bar value inside bar to avoid overlapping novelty markers
+            ax_c.text(0.006, yi, v_txt, va="center", ha="left", fontsize=8.4, fontweight="bold", color="#FFFFFF", zorder=6)
+        elif v_r > 0:
+            # Offset label for short positive bar
+            ax_c.text(-0.009, yi, f"Vac {v_txt}", va="center", ha="right", fontsize=8.4, fontweight="bold", color=PAL["rose_dark"], zorder=6)
+        elif v_r <= -0.14:
+            # Place negative bar value inside bar
+            ax_c.text(-0.006, yi, v_txt, va="center", ha="right", fontsize=8.4, fontweight="bold", color="#FFFFFF", zorder=6)
         else:
-            x_txt = min(v_r, n_r) - 0.009
-            ax_c.text(x_txt, yi, v_txt, va="center", ha="right", fontsize=9.1, fontweight="bold", color=PAL["teal_dark"])
+            # Offset label for short negative bar
+            ax_c.text(min(v_r, n_r) - 0.011, yi, v_txt, va="center", ha="right", fontsize=8.4, fontweight="bold", color=PAL["teal_dark"], zorder=6)
 
     ax_c.set_yticks(y_c)
     ax_c.set_yticklabels(df_cor_s["Gene_Symbol"], fontsize=9.6, fontweight="bold")
     ax_c.set_xlim(-0.315, 0.355)
     ax_c.set_xlabel("Spearman Correlation ($\\rho$) inside Severe Macrophages ($N = 26{,}525$)", fontsize=10.6, fontweight="bold")
-    add_nc_panel_header(ax_c, "c", "Pathological vs. homeostatic marker correlations")
+    add_panel_header(ax_c, "c", "Pathological vs. homeostatic marker correlations")
     ax_c.set_axisbelow(True)
     ax_c.grid(axis="x")
 
@@ -518,7 +521,6 @@ def plot_fig12_covid_clinical_discovery() -> None:
     )
     remove_bar_borders(ax_c)
     sns.despine(ax=ax_c)
-
     # Panel d: FCN1+ Inflammatory vs FABP4+ Resident Macrophage Vacuity
     ax_d = fig.add_subplot(gs[1, 1])
     sub_order = ["FABP4+ Resident", "FCN1+ Inflammatory"]
@@ -573,7 +575,7 @@ def plot_fig12_covid_clinical_discovery() -> None:
     cos_fb = float(df_sub[df_sub["Substate"] == "FABP4+ Resident"]["Cohort_Mean_MaxCos"].iloc[0])
     cos_f1 = float(df_sub[df_sub["Substate"] == "FCN1+ Inflammatory"]["Cohort_Mean_MaxCos"].iloc[0])
 
-    # Median value labels above upper whiskers
+    # Median value labels
     ax_d.text(
         0.0,
         0.148,
@@ -597,28 +599,39 @@ def plot_fig12_covid_clinical_discovery() -> None:
         bbox=dict(boxstyle="round,pad=0.24", facecolor=PAL["rose_bg"], edgecolor=PAL["rose_edge"], lw=0.85),
     )
 
-    # Significance bracket above the 0.24 clipped violin tail
+    # Parse two-sided Mann-Whitney U p-values from clinical_and_regulon_summary_stats.csv
+    def _fmt_sci_tex(p_val: float) -> str:
+        mant, exp = f"{p_val:.2e}".split("e")
+        return f"{mant} \\times 10^{{{int(exp)}}}"
+
+    df_csum = pd.read_csv(os.path.join(TABLES_DIR, "clinical_and_regulon_summary_stats.csv"))
+    det_1d = str(df_csum[df_csum["Experiment"] == "1D_COVID_Substate"]["Detail"].iloc[0])
+    p_vac_val = float(det_1d.split("MWU_Vac_p=")[1].split(",")[0].strip())
+    p_nov_val = float(det_1d.split("MWU_Nov_p=")[1].split(",")[0].strip())
+    p_cos_val = float(det_1d.split("MWU_Cos_p=")[1].split(",")[0].strip())
+
+    # Significance bracket
     y_brk = 0.250
     ax_d.plot([0, 0, 1, 1], [y_brk - 0.008, y_brk, y_brk, y_brk - 0.008], color=PAL["ink_dark"], lw=1.25)
     ax_d.text(
         0.5,
         y_brk + 0.007,
-        "+34.0% Median Vacuity (MWU $p < 10^{-300}$)\nZero Substate Labels Used in Training",
+        f"+34.0% Median Vacuity (two-sided MWU $p = {_fmt_sci_tex(p_vac_val)}$)\nZero Substate Labels Used in Training (5/6 Severe Donors Concordant)",
         ha="center",
         va="bottom",
-        fontsize=9.2,
+        fontsize=8.7,
         fontweight="bold",
         color=PAL["ink_dark"],
     )
 
-    # Secondary metrics summary box
+    # Secondary summary box
     ax_d.text(
         0.50,
         0.025,
-        f"Mean Novelty: {nov_f1:.3f} vs. {nov_fb:.3f} ($p < 10^{{-300}}$)\n"
-        f"MaxCos: {cos_f1:.3f} vs. {cos_fb:.3f} ($p = 9.2 \\times 10^{{-11}}$)",
+        f"FABP4+ vs. FCN1+ Mean Novelty: {nov_fb:.3f} vs. {nov_f1:.3f} ($p = {_fmt_sci_tex(p_nov_val)}$)\n"
+        f"FABP4+ vs. FCN1+ Mean MaxCos: {cos_fb:.3f} vs. {cos_f1:.3f} ($p = {_fmt_sci_tex(p_cos_val)}$)",
         transform=ax_d.transAxes,
-        fontsize=8.6,
+        fontsize=8.3,
         fontweight="bold",
         color=PAL["navy_dark"],
         ha="center",
@@ -630,7 +643,7 @@ def plot_fig12_covid_clinical_discovery() -> None:
     ax_d.set_xticklabels(
         [
             f"FABP4+ Homeostatic Resident\n(n = {n_fb:,} cells)",
-            f"FCN1+ Inflammatory Storm\n(n = {n_f1:,} cells)",
+            f"FCN1+ Inflammatory Mac.\n(n = {n_f1:,} cells)",
         ],
         fontsize=9.6,
         fontweight="bold",
@@ -641,7 +654,7 @@ def plot_fig12_covid_clinical_discovery() -> None:
     ax_d.set_yticks([0.00, 0.05, 0.10, 0.15, 0.20, 0.25])
     ax_d.set_axisbelow(True)
     ax_d.grid(axis="y")
-    add_nc_panel_header(ax_d, "d", "Unsupervised FCN1+ vs. FABP4+ substate vacuity")
+    add_panel_header(ax_d, "d", "Unsupervised FCN1+ vs. FABP4+ substate vacuity")
     remove_bar_borders(ax_d)
     sns.despine(ax=ax_d)
 
@@ -650,7 +663,7 @@ def plot_fig12_covid_clinical_discovery() -> None:
 
 
 def plot_fig13_denovo_regulon_decoding() -> None:
-    """Render `fig13_denovo_regulon_decoding.pdf` (4-panel de novo regulon figure)."""
+    """Render `fig13_denovo_regulon_decoding.pdf` (4-panel de novo slot figure)."""
     df_gen = pd.read_csv(os.path.join(TABLES_DIR, "mechanistic_denovo_genes.csv"))
     df_dot = pd.read_csv(os.path.join(TABLES_DIR, "mechanistic_denovo_dotplot.csv"))
     df_con = pd.read_csv(os.path.join(TABLES_DIR, "mechanistic_denovo_conservation.csv"))
@@ -658,8 +671,7 @@ def plot_fig13_denovo_regulon_decoding() -> None:
 
     fig = plt.figure(figsize=(16.2, 10.6), dpi=300)
     gs = fig.add_gridspec(2, 2, width_ratios=[1.10, 1.18], height_ratios=[1.05, 1.0], hspace=0.47, wspace=0.31)
-
-    # Panel a: Decoded unannotated driver genes across Regulon 1-8
+    # Panel a: decoded driver genes (Slot 1-8)
     ax_a = fig.add_subplot(gs[0, 0])
     reg_order = [f"Regulon_{i}" for i in range(1, 9)]
     short_lin = {
@@ -674,16 +686,25 @@ def plot_fig13_denovo_regulon_decoding() -> None:
         "Megakaryocyte": PAL["rose_dark"],
         "CD16+ monocyte": PAL["amber_mid"],
     }
-    reg_highlights = {
-        "Regulon_1": "IL3RA (0.22), TUBB1 (0.16), CPVL",
-        "Regulon_2": "TPM2 (0.19), KLRF1 (0.11), GZMH (0.07)",
-        "Regulon_3": "SDPR (0.19), LAMP5 (0.17), LRRC25",
-        "Regulon_4": "C1orf186, PTCRA (0.12), CMTM5, CLEC12A",
-        "Regulon_5": "CCDC50 (0.20), MS4A7 (0.14), SPON2",
-        "Regulon_6": "HIST1H2AC (0.20), PGRMC1, PILRA, LTB",
-        "Regulon_7": "RGS18 (0.14), NKG7 (0.11), FGFBP2 (0.10)",
-        "Regulon_8": "GNG11 (0.20), ACRBP (0.14), LGALS2, MS4A6A",
+    # Load normalized weights for representative genes
+    rep_genes_map = {
+        "Regulon_1": ["IL3RA", "TUBB1", "CPVL"],
+        "Regulon_2": ["TPM2", "KLRF1", "GZMH"],
+        "Regulon_3": ["SDPR", "LAMP5", "LRRC25"],
+        "Regulon_4": ["C1orf186", "PTCRA", "CMTM5"],
+        "Regulon_5": ["CCDC50", "MS4A7", "SPON2"],
+        "Regulon_6": ["HIST1H2AC", "PGRMC1", "PILRA"],
+        "Regulon_7": ["RGS18", "NKG7", "FGFBP2"],
+        "Regulon_8": ["GNG11", "ACRBP", "LGALS2"],
     }
+    w_lut = {
+        (str(r["Regulon"]), str(r["Gene_Symbol"])): float(r["Weight"])
+        for _, r in df_gen.iterrows()
+    }
+    reg_highlights = {}
+    for rk, glst in rep_genes_map.items():
+        parts = [f"{g} ({w_lut[(rk, g)]:.2f})" for g in glst if (rk, g) in w_lut]
+        reg_highlights[rk] = ", ".join(parts)
 
     z_vals, bar_cols_a, y_labels_a, text_a = [], [], [], []
     for reg in reg_order:
@@ -694,7 +715,7 @@ def plot_fig13_denovo_regulon_decoding() -> None:
         z2 = float(sub_r["Top_Z_2"].iloc[0])
         z_vals.append(z1)
         bar_cols_a.append(lin_col_map.get(lin1, PAL["teal_mid"]))
-        y_labels_a.append(reg.replace("_", " "))
+        y_labels_a.append(reg.replace("Regulon_", "Slot "))
         s1 = short_lin.get(lin1, lin1)
         s2 = short_lin.get(lin2, lin2)
         text_a.append(f"{s1} (+{z1:.2f}) / {s2} (+{z2:.2f})\n{reg_highlights[reg]}")
@@ -717,10 +738,10 @@ def plot_fig13_denovo_regulon_decoding() -> None:
 
     ax_a.set_yticks(y_a)
     ax_a.set_yticklabels(y_labels_a, fontsize=9.6, fontweight="bold")
-    ax_a.set_xlim(0.0, 15.6)
+    ax_a.set_xlim(0.0, 18.6)
     ax_a.set_xticks([0, 1, 2, 3, 4])
-    ax_a.set_xlabel("Peak Lineage Activation Z-Score (with Top Unannotated Genes)", fontsize=10.6, fontweight="bold")
-    add_nc_panel_header(ax_a, "a", "Decoded unannotated drivers (Regulon 1–8)", pad_pts=48.0)
+    ax_a.set_xlabel("Peak Lineage Activation Z-Score (Representative Prior-Excluded Markers)", fontsize=10.4, fontweight="bold")
+    add_panel_header(ax_a, "a", "Decoded unannotated drivers (Slot 1–8)", pad_pts=48.0)
     ax_a.set_axisbelow(True)
     ax_a.grid(axis="x")
 
@@ -741,20 +762,19 @@ def plot_fig13_denovo_regulon_decoding() -> None:
         framealpha=0.95,
     )
     ax_a.text(
-        0.992,
+        0.994,
         0.985,
-        "80 / 80 Genes Strictly Outside\n300 Curated GO-BP Masks",
+        "80 / 80 Outside\n300 GO-BP Masks",
         transform=ax_a.transAxes,
-        fontsize=8.4,
+        fontsize=8.1,
         fontweight="bold",
         color=PAL["amber_dark"],
         ha="right",
         va="top",
-        bbox=dict(boxstyle="round,pad=0.32", facecolor=PAL["amber_bg"], edgecolor=PAL["amber_edge"], lw=1.0),
+        bbox=dict(boxstyle="round,pad=0.30", facecolor=PAL["amber_bg"], edgecolor=PAL["amber_edge"], lw=1.0),
     )
     remove_bar_borders(ax_a)
     sns.despine(ax=ax_a)
-
     # Panel b: Single-cell DotPlot of 16 recovered de novo unannotated markers
     ax_b = fig.add_subplot(gs[0, 1])
     genes_16 = [
@@ -800,7 +820,7 @@ def plot_fig13_denovo_regulon_decoding() -> None:
         ys,
         s=sizes,
         c=colors,
-        cmap=CMAP_NC_AMBER,
+        cmap=CMAP_AMBER,
         edgecolors=PAL["ink_mid"],
         linewidths=0.50,
         zorder=3,
@@ -852,10 +872,9 @@ def plot_fig13_denovo_regulon_decoding() -> None:
     leg_dot.get_title().set_color(PAL["ink_dark"])
     leg_dot.get_frame().set_edgecolor("#DCE4EE")
     leg_dot.get_frame().set_linewidth(0.8)
-    add_nc_panel_header(ax_b, "b", "Lineage specificity of 16 de novo unannotated markers", pad_pts=48.0)
+    add_panel_header(ax_b, "b", "Lineage specificity of 16 de novo unannotated markers", pad_pts=48.0)
     sns.despine(ax=ax_b)
-
-    # Panel c: Cross-protocol conservation across 7 unseen PBMC protocols
+    # Panel c: cross-batch slot conservation
     ax_c = fig.add_subplot(gs[1, 0])
     df_con_s = df_con.sort_values("Spearman_Rho", ascending=False).reset_index(drop=True)
     y_c = np.arange(len(df_con_s))
@@ -898,8 +917,9 @@ def plot_fig13_denovo_regulon_decoding() -> None:
 
     for yi, (rho_v, r_v) in enumerate(zip(rhos, rs)):
         x_end = max(rho_v, r_v)
+        x_lbl = max(x_end + 0.022, mean_rho + 0.024)
         ax_c.text(
-            x_end + 0.022,
+            x_lbl,
             yi,
             f"$\\rho={rho_v:.3f}$ ($r={r_v:.3f}$)",
             va="center",
@@ -907,6 +927,8 @@ def plot_fig13_denovo_regulon_decoding() -> None:
             fontsize=9.1,
             fontweight="bold" if rho_v >= 0.90 else "normal",
             color=PAL["ink_dark"],
+            bbox=dict(boxstyle="square,pad=0.08", facecolor="#FFFFFF", edgecolor="none", alpha=0.92),
+            zorder=6,
         )
 
     prot_disp = {"Smart-Seq2": "Smart-seq2", "Drop-Seq": "Drop-seq", "10Xv3": "10x v3", "10Xv2 (b2)": "10x v2 (b2)"}
@@ -919,7 +941,7 @@ def plot_fig13_denovo_regulon_decoding() -> None:
     ax_c.set_xlim(0.0, 1.58)
     ax_c.set_xticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax_c.set_xlabel("Cross-Protocol Conservation (10x v2 Ref; All 7: $p \\leq 1.4 \\times 10^{-13}$)", fontsize=10.4, fontweight="bold")
-    add_nc_panel_header(ax_c, "c", "Cross-protocol conservation of de novo regulons", pad_pts=30.0)
+    add_panel_header(ax_c, "c", "Cross-protocol conservation of de novo slots", pad_pts=30.0)
     ax_c.set_axisbelow(True)
     ax_c.grid(axis="x")
     ax_c.legend(
@@ -934,8 +956,7 @@ def plot_fig13_denovo_regulon_decoding() -> None:
     )
     remove_bar_borders(ax_c)
     sns.despine(ax=ax_c)
-
-    # Panel d: Reference (10x v2) vs Unseen-Protocol Regulon Scatter
+    # Panel d: reference vs target slot scatter
     ax_d = fig.add_subplot(gs[1, 1])
     for prot, col, mk, lbl_tag in [
         ("10Xv3", PAL["teal_dark"], "o", "10x v3 (Droplet, 64 pairs)"),
@@ -981,9 +1002,9 @@ def plot_fig13_denovo_regulon_decoding() -> None:
 
     ax_d.set_xlim(lim_lo, lim_hi)
     ax_d.set_ylim(lim_lo, lim_hi)
-    ax_d.set_xlabel("Reference 10x v2 Regulon Activation (Z-Score)", fontsize=10.8, fontweight="bold")
-    ax_d.set_ylabel("Unseen Query Protocol Regulon Activation (Z-Score)", fontsize=10.8, fontweight="bold")
-    add_nc_panel_header(ax_d, "d", "Reference vs. unseen-protocol regulon alignment", pad_pts=14.0)
+    ax_d.set_xlabel("Reference 10x v2 Slot Activation (Z-Score)", fontsize=10.8, fontweight="bold")
+    ax_d.set_ylabel("Unseen Query Protocol Slot Activation (Z-Score)", fontsize=10.8, fontweight="bold")
+    add_panel_header(ax_d, "d", "Reference vs. unseen-protocol slot alignment", pad_pts=14.0)
     ax_d.legend(loc="upper left", fontsize=8.8, framealpha=0.95)
     ax_d.grid(True)
     sns.despine(ax=ax_d)

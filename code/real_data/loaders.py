@@ -1,23 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Build standardized AnnData (.h5ad) files from raw benchmark datasets
-(Abdelaal et al., Genome Biology 2019; Tabula Muris; Liao et al., 2020).
+Build standardized AnnData (.h5ad) files from raw public benchmark archives
+(Pancreas, PbmcBench, Tabula Muris, and Lung COVID-19 BALF).
 
-Processing summary:
-* Preserves original count matrices in both ``X`` and ``layers['counts']``.
-* Retains original author annotations in ``obs['cell_type_original']`` and
-  harmonizes synonymous Pancreas labels in ``obs['cell_type']`` via
-  ``PANCREAS_LABEL_MAP``.
-* Records original study and sequencing protocol in ``obs['batch']``,
-  ``obs['protocol']``, and ``obs['study']``.
+Original expression matrices and author cell-type annotations are preserved;
+cross-study Pancreas synonyms are harmonized via PANCREAS_LABEL_MAP while
+retaining raw strings in obs['cell_type_original'].
 
-Outputs ``data/real/processed/<dataset>.h5ad`` with:
+Outputs ``data/real/processed/<dataset>.h5ad`` with
     X                 raw counts (float32, CSR)
     layers['counts']  same raw counts
-    obs['cell_type']  harmonized author label
+    obs['cell_type']  harmonised author label
     obs['cell_type_original'], obs['batch'], obs['protocol'], obs['study']
-    uns['provenance'] source metadata
+    uns['provenance'] text describing sources and processing
 """
 
 from __future__ import annotations
@@ -37,10 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 RAW_DIR = os.path.join(PROJECT_ROOT, "data", "real", "raw", "abdelaal2019")
 PROCESSED_DIR = os.path.join(PROJECT_ROOT, "data", "real", "processed")
-
-# -----------------------------------------------------------------------------
 # Pancreas: four studies, four protocols
-# -----------------------------------------------------------------------------
 PANCREAS_STUDIES = {
     # study key: (data csv, labels csv, protocol, accession, citation)
     "Baron": ("Intra-dataset/Pancreatic_data/Baron Human/Filtered_Baron_HumanPancreas_data.csv",
@@ -87,10 +80,7 @@ PANCREAS_LABEL_MAP: Dict[str, Optional[str]] = {
     "not applicable": None,
     "none/other": None,
 }
-
-# -----------------------------------------------------------------------------
 # PBMC: Ding et al. 2020 (PbmcBench), 7 protocols on sample pbmc1 + 10Xv2 pbmc2
-# -----------------------------------------------------------------------------
 PBMC_DATA = "Inter-dataset/PbmcBench/10Xv2/10Xv2_pbmc1.csv"
 PBMC_LABELS = "Inter-dataset/PbmcBench/10Xv2/10Xv2_pbmc1Labels.csv"
 # 1-based inclusive row ranges, copied from Statisitics.xlsx (Sheet2, block "X10v2.pbmc1").
@@ -104,11 +94,7 @@ PBMC_BLOCKS: List[Tuple[str, str, int, int]] = [
     ("Seq-Well", "pbmc1", 16617, 19792),
     ("10Xv2", "pbmc2", 19793, 23154),
 ]
-
-
-# -----------------------------------------------------------------------------
 # Generic helpers
-# -----------------------------------------------------------------------------
 def _clean_gene(g: str) -> str:
     g = str(g).strip().strip('"')
     g = g.split("__")[0]  # Muraro: "A1BG__chr19"
@@ -147,11 +133,7 @@ def collapse_duplicate_genes(X: sp.csr_matrix, genes: List[str]) -> Tuple[sp.csr
 def _is_integer_matrix(X: sp.csr_matrix) -> bool:
     d = X.data
     return bool(np.all(np.abs(d - np.round(d)) < 1e-6))
-
-
-# -----------------------------------------------------------------------------
 # Dataset builders
-# -----------------------------------------------------------------------------
 def build_pancreas(raw_dir: str = RAW_DIR) -> ad.AnnData:
     adatas = []
     provenance = []
@@ -245,11 +227,7 @@ def build_pbmc(raw_dir: str = RAW_DIR) -> ad.AnnData:
 
 
 BUILDERS = {"pancreas": build_pancreas, "pbmc": build_pbmc}
-
-
-# -----------------------------------------------------------------------------
 # Tabula Muris: FACS (Smart-seq2) vs droplet (10x), 12 shared tissues
-# -----------------------------------------------------------------------------
 TM_DIR = os.path.join(PROJECT_ROOT, "data", "real", "raw", "tabula_muris")
 # droplet tissue names -> FACS archive names
 TM_TISSUE_ALIAS = {"Limb_Muscle": "Muscle", "Mammary_Gland": "Mammary", "Heart_and_Aorta": "Heart"}
@@ -370,11 +348,7 @@ def build_tabula_muris(raw_dir: str = TM_DIR) -> ad.AnnData:
         "Heart (FACS) incl. Aorta is matched to droplet 'Heart_and_Aorta'. ERCC spike-ins removed; genes = intersection."
     )
     return adata
-
-
-# -----------------------------------------------------------------------------
 # Lung COVID-19 BALF: Liao et al., Nature Medicine 2020
-# -----------------------------------------------------------------------------
 LIAO_DIR = os.path.join(PROJECT_ROOT, "data", "real", "raw", "liao2020")
 
 

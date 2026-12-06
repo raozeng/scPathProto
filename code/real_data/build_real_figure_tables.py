@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Build summary CSV tables for benchmark metrics, Wilcoxon tests, cross-protocol
-sparsity, hyperparameter sensitivity, pathway activations, marker attribution,
-joint prototype-cell t-SNE coordinates, and open-set novelty distributions from
-`results/real_benchmark/` and `data/real/processed/*.h5ad`.
+build_real_figure_tables.py
+
+Generates summary CSV tables (benchmark metrics, Wilcoxon tests, sparsity
+profiles, hyperparameter sweeps, GO-BP activations, two-hop markers, t-SNE
+coordinates, and open-set novelty distributions) from `results/real_benchmark/`
+and `data/real/processed/*.h5ad`.
 """
 
 from __future__ import annotations
@@ -135,7 +137,9 @@ def _paired_wilcoxon(df: pd.DataFrame, metric: str, ref_method: str, cmp_method:
 
 
 def format_gobp_pathway_name(raw_pw: str, max_len: int = 34) -> str:
-    """Format a GOBP_* / REACTOME_* identifier into readable title case for axis labels."""
+    """
+    Format a GOBP_* or REACTOME_* gene-set ID into a readable axis label.
+    """
     s = str(raw_pw)
     for pref in ("GOBP_", "REACTOME_", "KEGG_", "WP_"):
         if s.startswith(pref):
@@ -163,7 +167,7 @@ def format_gobp_pathway_name(raw_pw: str, max_len: int = 34) -> str:
     out = " ".join(styled)
     if len(out) <= max_len:
         return out
-    # Cleanly abbreviate common long ontological words without changing meaning
+    # Abbreviate long ontology terms for axis display
     abbrev = [
         ("Positive Regulation of ", "Pos. Reg. "),
         ("Negative Regulation of ", "Neg. Reg. "),
@@ -620,7 +624,7 @@ def build_real_sensitivity_and_dropout_tables():
     print("[4/6] Extracting real PBMC 7-protocol sparsity profile, HA-SGMP gates, and hyperparameter grids...")
     df_closed = pd.read_csv(os.path.join(BENCH_DIR, "metrics_closed.csv"))
 
-    # 4A. Multi-protocol zero-inflation sparsity across the 7 PBMC cross-platform target cohorts
+    # 4A. PBMC cross-platform Rare-F1 vs count-matrix sparsity
     adata_pbmc_raw = ad.read_h5ad(os.path.join(ROOT_DIR, "data", "real", "processed", "pbmc.h5ad"))
     batch_sparsity = {}
     for b_name in adata_pbmc_raw.obs["batch"].unique():
@@ -798,7 +802,7 @@ def build_real_sensitivity_and_dropout_tables():
         })
     pd.DataFrame(sens_rows).to_csv(os.path.join(TABLES_DIR, "hyperparam_sensitivity.csv"), index=False)
 
-    # 4D. HA-SGMP subspace neighbor cosine similarity \kappa_{ij} vs unaligned gene k-NN
+    # 4D. HA-SGMP subspace neighbor cosine similarity vs. unaligned gene subspace k-NN
     _, hvgs_p, _, _, _, X_tr_p, y_tr_p, b_tr_p, _, _, _, rare_cls_p = gate_split_ref
     X_den_p, _ = mp_gate_ref._apply_zirg_denoising(X_tr_p, is_training=False)
     H_in, _ = mp_gate_ref._compute_pathway_tokens(X_den_p, is_training=False)
@@ -846,9 +850,12 @@ def build_real_sensitivity_and_dropout_tables():
 
 
 def build_pbmc_interpretability_and_manifold_tables():
-    print("[5/6] Extracting PBMC GO-BP pathway activations, marker attributions, and joint t-SNE...")
+    print("[5/6] Extracting GO-BP pathway activations, two-hop markers, and joint t-SNE on PBMC...")
     adata = log_normalize(ad.read_h5ad(os.path.join(ROOT_DIR, "data", "real", "processed", "pbmc.h5ad")))
+    # Standard 3,000 batch-aware HVGs
     hvgs = select_hvgs(adata, n_top=3000, batch_key="batch")
+
+    # Human Gene Ontology Biological Process (GO-BP) prior
     M, pnames = build_pathway_mask(hvgs, gmt_path=GMT_FILES["human_gobp"], max_pathways=300)
     X = adata[:, hvgs].X.toarray().astype(np.float32)
     y_str = adata.obs["cell_type"].astype(str).to_numpy()
@@ -868,7 +875,7 @@ def build_pbmc_interpretability_and_manifold_tables():
     model.fit(X[tr_m], y[tr_m], b[tr_m], X_val=X[va_m], y_val=y[va_m], batch_val=b[va_m])
     pd.DataFrame(model.training_history).to_csv(os.path.join(TABLES_DIR, "training_history_pbmc.csv"), index=False)
 
-    # Fit on full PBMC atlas for pathway and marker summaries
+    # Fit on full PBMC atlas for 9-lineage pathway and biomarker analysis
     model_full = ScPathProtoModel(config=cfg, pathway_mask=M, pathway_names=pnames, gene_names=hvgs).fit(X, y, b)
     X_den, _ = model_full._apply_zirg_denoising(X, is_training=False)
     X_s = model_full.gene_scaler.transform(X_den)
@@ -909,7 +916,7 @@ def build_pbmc_interpretability_and_manifold_tables():
     df_pw.index.name = "Cell_Type"
     df_pw.reset_index().to_csv(os.path.join(TABLES_DIR, "interpret_pathway_attention.csv"), index=False)
 
-    # De novo latent regulons
+    # De novo gene-program slots
     ct_lat_mat = np.vstack([T_lat_z[y == ci].mean(axis=0) for ci in range(len(classes))])
     df_lat = pd.DataFrame(
         ct_lat_mat.round(3), index=classes, columns=[f"Regulon_{j+1}" for j in range(W_latent.shape[0])]
@@ -927,7 +934,7 @@ def build_pbmc_interpretability_and_manifold_tables():
     df_inter.index.name = "Pathway"
     df_inter.reset_index().to_csv(os.path.join(TABLES_DIR, "interpret_pathway_interaction.csv"), index=False)
 
-    # Two-hop attribution (W_known * T_known * diff) and canonical marker overlap
+    # Two-hop gene-to-pathway attribution and marker overlap
     marker_rows = []
     top2_hits, top5_hits = 0, 0
     for ci, c_name in enumerate(classes):
@@ -982,7 +989,7 @@ def build_pbmc_interpretability_and_manifold_tables():
     df_markers.to_csv(os.path.join(TABLES_DIR, "interpret_top_marker_genes.csv"), index=False)
     print(f"  Objective Canonical PBMC Marker Hits: Top-2 = {top2_hits}/18 ({top2_hits/18*100:.1f}%), Top-5 = {top5_hits}/45 ({top5_hits/45*100:.1f}%)")
 
-    # Exact DotPlot matrix across all 9 cell types and top-2 attributed genes per cell type
+    # Dot plot expression matrix for top-2 attributed genes
     top2_genes = list(dict.fromkeys(df_markers[df_markers["Rank"] <= 2]["Gene_Symbol"].tolist()))
     dot_rows = []
     for ci, c_name in enumerate(classes):
@@ -1039,7 +1046,7 @@ def build_pbmc_interpretability_and_manifold_tables():
     })
     df_proto_tsne.to_csv(os.path.join(TABLES_DIR, "interpret_prototype_tsne.csv"), index=False)
 
-    # Real confusion matrix aggregated over all 7 PBMC cross-platform predictions of scPathProto
+    # Aggregated confusion matrix across 7 PBMC transfer tasks
     pred_files = sorted(glob.glob(os.path.join(BENCH_DIR, "predictions", "pbmc_cross_test=*__scPathProto.csv.gz")))
     y_true_all, y_pred_all = [], []
     for pf in pred_files:

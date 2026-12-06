@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Package benchmark CSV tables, predictions, logs, and summary digests into archives.
+# package_results.sh
+# Package benchmark CSV tables, logs, and summaries into .zip and .tar.gz archives.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

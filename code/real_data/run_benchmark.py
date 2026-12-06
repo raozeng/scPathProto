@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Benchmark runner for intra-dataset, cross-platform, and open-set evaluation.
+Multi-atlas benchmark runner for intra-dataset, cross-platform, and open-set tasks.
 
-Usage:
-    python code/real_data/download_benchmarks.py
-    python code/real_data/loaders.py
+Usage (from project root, inside .venv):
+    python code/real_data/download_benchmarks.py           # once
+    python code/real_data/loaders.py                       # once -> data/real/processed/*.h5ad
     python code/real_data/run_benchmark.py --datasets pancreas pbmc \
         --settings intra cross openset --methods SVM CellTypist SingleR scANVI TOSICA scPathProto
 
 Outputs (results/real_benchmark/):
-    tasks.csv                      task split definitions
+    tasks.csv                      every task definition (fixed before running)
     predictions/<task>__<method>.csv.gz   per-cell predictions (val + test cells)
     metrics_closed.csv / metrics_open.csv / per_class_f1.csv
     runtime.csv, errors.log
-Completed (task, method) pairs are skipped on rerun unless --overwrite is set.
+The runner is resumable: finished (task, method) pairs are skipped.
 """
 
 from __future__ import annotations

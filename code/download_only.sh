@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Download and build the four benchmark datasets (Zenodo 3357167, GSE109774, GSE145926)
+# download_only.sh
+# Download and build the four benchmark scRNA-seq datasets
+# benchmark scRNA-seq datasets (Zenodo 3357167 & NCBI GEO GSE109774 / GSE145926)
 # into data/real/processed/{pancreas,pbmc,tabula_muris,lung_covid}.h5ad.
 set -euo pipefail
 
@@ -23,12 +25,10 @@ LOG_DIR="${PROJECT_ROOT}/results/real_benchmark/logs"
 mkdir -p "${PROC_DIR}" "${LOG_DIR}"
 LOG_FILE="${LOG_DIR}/download_real_data.log"
 
-echo "======================================================================"
-echo "[download_only.sh] Checking/downloading 4 real scRNA-seq benchmarks..."
+echo "[download_only.sh] Checking/downloading benchmark datasets..."
 echo "Project root : ${PROJECT_ROOT}"
 echo "Python       : ${PYTHON_BIN}"
 echo "Processed dir: ${PROC_DIR}"
-echo "======================================================================"
 
 NEED_ZENODO=0
 for ds in pancreas pbmc; do
@@ -55,7 +55,5 @@ for ds in lung_covid tabula_muris; do
     fi
 done
 
-echo "======================================================================"
-echo "[download_only.sh] All 4 real datasets ready in ${PROC_DIR}:"
+echo "[download_only.sh] Datasets ready in ${PROC_DIR}:"
 ls -lh "${PROC_DIR}"/*.h5ad
-echo "======================================================================"

@@ -1,17 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Train and export scPathProto checkpoints across the four benchmark atlases
-(Pancreas, PBMC, Tabula Muris, Lung COVID-19):
-
-  - `checkpoints/<atlas>_scPathProto.pth`: PyTorch state dictionary containing
-    learned tensors, HVG/pathway/class names, config, validation metrics, and
-    training history.
-  - `checkpoints/<atlas>_scPathProto.pkl`: compressed joblib `ScPathProtoModel`
-    object for direct inference via `predict_detailed`.
-  - `checkpoints/checkpoint_manifest.json`: SHA-256 checksums and metadata.
-
-Also saves per-atlas training histories to `results/tables/training_history_<atlas>.csv`.
+Train and export scPathProto checkpoints (.pth and .pkl) and training histories
+for Pancreas, PBMC, Tabula Muris, and Lung COVID-19.
 """
 import hashlib
 import json
@@ -46,7 +37,7 @@ ATLAS_SPECS = [
 
 
 def to_tensor_dict(model: ScPathProtoModel) -> dict:
-    """Convert all learned numerical parameters of ScPathProtoModel into torch.Tensors."""
+    """Pack learned numeric arrays into a dict of torch.Tensors."""
     attr_names = [
         "prototypes",
         "proj_W",
@@ -93,7 +84,7 @@ def sha256_file(path: Path) -> str:
 
 
 def load_checkpoint_pth(path: str | Path) -> dict:
-    """Helper demonstrating safe portable loading of a `.pth` checkpoint."""
+    """Load a saved .pth checkpoint on CPU."""
     return torch.load(str(path), map_location="cpu", weights_only=False)
 
 
@@ -103,7 +94,7 @@ def main():
     out_ckpt_dir.mkdir(parents=True, exist_ok=True)
     out_tables_dir.mkdir(parents=True, exist_ok=True)
 
-    # Remove any legacy stale checkpoints first
+    # Clear previous checkpoint files
     for stale in out_ckpt_dir.glob("*"):
         if stale.is_file():
             stale.unlink()
@@ -119,7 +110,7 @@ def main():
     for key, display_name, gmt_path, batch_col in ATLAS_SPECS:
         t0 = time.time()
         h5_path = PROJECT_ROOT / "data" / "real" / "processed" / f"{key}.h5ad"
-        print(f"\n=== [{display_name}] Loading {h5_path.name} ===")
+        print(f"\n[{display_name}] Loading {h5_path.name}")
         adata = log_normalize(ad.read_h5ad(str(h5_path)))
         y_str = adata.obs["cell_type"].astype(str).to_numpy()
         b_str = adata.obs[batch_col].astype(str).to_numpy()
@@ -134,7 +125,7 @@ def main():
         # Stratified 85/15 train/validation split
         vc = pd.Series(y_all).value_counts()
         strat_y = y_all.copy()
-        # Keep singleton classes in training split
+        # Any singleton class (if present) stays in train
         singletons = set(vc[vc < 2].index)
         if singletons:
             sing_mask = np.isin(y_all, list(singletons))
@@ -147,7 +138,7 @@ def main():
             sss = StratifiedShuffleSplit(n_splits=1, test_size=0.15, random_state=0)
             tr_idx, va_idx = next(sss.split(np.arange(len(y_all)), y_all))
 
-        # Select 3,000 HVGs on training split
+        # Select 3,000 HVGs on the training split only
         adata_tr = adata[tr_idx].copy()
         hvgs = select_hvgs(adata_tr, n_top=3000, batch_key=batch_col if len(batches) > 1 else None)
         M_mask, pnames = build_pathway_mask(hvgs, gmt_path=str(gmt_path), max_pathways=300)
@@ -197,7 +188,7 @@ def main():
         hist_csv = out_tables_dir / f"training_history_{key}.csv"
         hist_df.to_csv(hist_csv, index=False)
 
-        # Save PyTorch checkpoint bundle
+        # Save PyTorch state bundle
         pth_path = out_ckpt_dir / f"{key}_scPathProto.pth"
         pth_bundle = {
             "format": "scPathProto-v1.0-real-atlas",
@@ -227,11 +218,11 @@ def main():
         }
         torch.save(pth_bundle, str(pth_path))
 
-        # Save compressed joblib `.pkl` checkpoint for direct `predict_detailed` inference
+        # Save serialized model for predict_detailed
         pkl_path = out_ckpt_dir / f"{key}_scPathProto.pkl"
         joblib.dump(model, str(pkl_path), compress=3)
 
-        # Round-trip load verification
+        # Verify checkpoint reload
         reloaded = load_checkpoint_pth(pth_path)
         assert reloaded["n_genes"] == 3000 and reloaded["n_classes"] == len(classes)
         assert "prototypes" in reloaded["state_tensors"] and "W_pg" in reloaded["state_tensors"]

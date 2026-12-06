@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Download the real, author-annotated benchmark datasets used in this study.
+Download benchmark datasets (Pancreas and PbmcBench) from Zenodo 3357167.
 
-Source
-------
+Source:
 Abdelaal T., Michielsen L., Cats D., et al. "A comparison of automatic cell
 identification methods for single-cell RNA sequencing data." Genome Biology 20,
 194 (2019). Zenodo record 10.5281/zenodo.3357167 (scRNAseq_Benchmark_datasets.zip).

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Shared preprocessing utilities (log-normalization, training-only HVG selection,
-and GMT pathway mask construction).
+Shared preprocessing utilities (CP10K log1p normalization, training-only HVG
+selection, and GMT pathway mask construction).
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ GMT_FILES = {
     "mouse_gobp": os.path.join(_TOSICA_RES, "m_GO_bp.gmt"),
 }
 # Gene-set prior per dataset (shared by TOSICA and scPathProto). Pancreas follows the
-# official TOSICA tutorial on the same Baron/Muraro -> Xin/Segerstolpe benchmark
+# TOSICA default on Baron/Muraro -> Xin/Segerstolpe
 # (human_gobp, 3000 HVGs); PBMC uses TOSICA's immune gene-set collection.
 DATASET_GMT = {"pancreas": "human_gobp", "pbmc": "human_immune", "lung_covid": "human_immune", "tabula_muris": "mouse_gobp"}
 

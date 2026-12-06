@@ -1,16 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-scPathProto: Pathway-guided evidential prototype learning for cross-platform
-and open-set single-cell RNA-seq cell-type annotation.
-
-Components:
-1. `ScPathProtoModel`: spectral-pathway and dual-stream prototype-margin model
-   used in benchmark evaluation (ZIRG denoising, MPCA pathway tokenization,
-   HA-SGMP subspace smoothing, composition-decoupled moment alignment, and
-   Dirichlet evidential open-set scoring).
-2. `ScPathProtoTorch`: differentiable PyTorch reference implementation.
-3. `BaselineAnnotator`: standalone baseline implementations.
+Core implementation of scPathProto (ScPathProtoModel) and optional PyTorch
+reference module (ScPathProtoTorch).
 """
 
 import math
@@ -49,7 +41,7 @@ logger = logging.getLogger("scPathProto.model")
 
 @dataclass
 class ScPathProtoConfig:
-    """Hyperparameter & Ablation Configuration for scPathProto."""
+    """Configuration and ablation flags for scPathProto."""
     n_genes: int = 1000
     n_classes: int = 14
     n_batches: int = 4
@@ -71,6 +63,7 @@ class ScPathProtoConfig:
     epochs: int = 45
     batch_size: int = 256
     seed: int = 42
+    n_jobs: int = 8
     # Ablation switches
     use_zirg: bool = True
     use_mpca: bool = True
@@ -79,7 +72,7 @@ class ScPathProtoConfig:
     use_evidential: bool = True
 
 
-# PyTorch neural network modules
+# PyTorch differentiable reference module
 if TORCH_AVAILABLE:
 
     class ZeroInflatedResidualGate(nn.Module):
@@ -234,7 +227,7 @@ if TORCH_AVAILABLE:
 
 
     class ScPathProtoTorch(nn.Module):
-        """Complete PyTorch implementation of scPathProto."""
+        """Differentiable PyTorch reference template for scPathProto."""
         def __init__(
             self,
             config: ScPathProtoConfig,
@@ -341,13 +334,9 @@ if TORCH_AVAILABLE:
             }
 
 
-# Vectorized spectral-pathway engine (NumPy / SciPy / scikit-learn)
+# Vectorized CPU/NumPy reference engine
 class ScPathProtoModel:
-    """
-    Unified scPathProto model supporting all 4 core modules, ablation configurations,
-    interpretability extraction (pathway attention beta_ip, gene-pathway attribution W_pg,
-    unit-hypersphere prototypes, epistemic vacuity uncertainty), and open-set inference.
-    """
+    """scPathProto model supporting training, ablations, attribution, and open-set inference."""
     def __init__(
         self,
         config: ScPathProtoConfig,
@@ -391,7 +380,7 @@ class ScPathProtoModel:
         self.training_history: List[Dict[str, float]] = []
 
     def _apply_zirg_denoising(self, X: np.ndarray, is_training: bool = False) -> Tuple[np.ndarray, float]:
-        """Module 1A: Zero-Inflated Residual Gate (ZIRG) pathway-aware co-expression denoising."""
+        """Pathway co-expression denoising (ZIRG)."""
         if not self.config.use_zirg:
             if is_training or self.zirg_gene_reliability_ is None:
                 self.zirg_gene_reliability_ = np.ones(self.G, dtype=np.float32)
@@ -403,7 +392,7 @@ class ScPathProtoModel:
             nz_mask = (X > 1e-5).astype(np.float32)
             self.gene_non_zero_rate = np.clip(nz_mask.mean(axis=0), 0.02, 0.98)
             self.gene_cond_mean = (X.sum(axis=0) / np.maximum(nz_mask.sum(axis=0), 1.0)).astype(np.float32)
-            # Masked pathway-to-gene reconstruction from member pathways
+            # Reconstruct expected expression from pathways containing each gene
             M_col = self.pathway_mask / (self.pathway_mask.sum(axis=0, keepdims=True) + 1e-8)  # (P_known, G)
             raw_prior = P_act @ M_col
             prior_mean = raw_prior.mean(axis=0) + 1e-6
@@ -411,7 +400,7 @@ class ScPathProtoModel:
             self.zirg_W = (M_col * gene_scale[None, :]).astype(np.float32)
         X_rec = np.maximum(0.0, P_act @ self.zirg_W)
 
-        # Conservative dropout gate: only impute zeros when pathway co-expression strongly exceeds baseline
+        # Impute zero entries only when pathway co-expression exceeds baseline
         excess_coexpr = np.maximum(0.0, X_rec - 1.05 * self.gene_cond_mean)
         pi_gate = expit(3.0 * (X_rec - 1.05 * self.gene_cond_mean)) * (1.0 - self.gene_non_zero_rate)
         zero_entries = (X <= 1e-5).astype(np.float32)
@@ -545,9 +534,7 @@ class ScPathProtoModel:
         y_train: np.ndarray,
         X_full: Optional[Any] = None,
     ) -> None:
-        """
-        Select training-set high-specificity markers and compute ZIRG + MPCA gene weights.
-        """
+        """Select training-set genes and compute ZIRG/MPCA gene weights."""
         N = len(y_train)
         classes = np.unique(y_train[y_train >= 0])
         C = len(classes)
@@ -607,10 +594,7 @@ class ScPathProtoModel:
             self.sel_gene_weights_ = (w_hvg / (np.mean(w_hvg) + 1e-6)).astype(np.float32)
 
     def _build_skip_features(self, X_raw: np.ndarray, X_den: np.ndarray) -> np.ndarray:
-        """
-        Unit-hypersphere gene & pathway epistemic skip features (depth-invariant across protocols).
-        Preserves exact zero sparsity on raw genes X_raw while applying ZIRG denoising to pathway tokens.
-        """
+        """Build L2-normalized gene and pathway skip features."""
         X_u = normalize(X_raw, norm="l2", axis=1).astype(np.float32)
         if self.config.use_mpca and self.W_pg is not None:
             P_u = normalize(X_den @ self.W_pg.T, norm="l2", axis=1).astype(np.float32)
@@ -623,11 +607,7 @@ class ScPathProtoModel:
         X_den: np.ndarray,
         X_full: Optional[Any] = None,
     ) -> Any:
-        """
-        High-resolution pathway- and ZIRG-weighted unit-hypersphere representation for max-margin readout.
-        Maintains full sparse efficiency on X_full while integrating ZIRG gene reliability
-        and MPCA pathway prior weights.
-        """
+        """Build ZIRG- and MPCA-weighted L2-normalized features for the margin stream."""
         scale_val = 12.0
         if X_full is not None and getattr(self, "sel_full_idx_", None) is not None:
             X_csr = X_full.tocsr() if sp.issparse(X_full) else sp.csr_matrix(X_full)
@@ -655,10 +635,7 @@ class ScPathProtoModel:
         batch_ref_bank: Optional[np.ndarray] = None,
         y_train: Optional[np.ndarray] = None,
     ) -> np.ndarray:
-        """
-        Module 2: Heterophily-Aware Subspace Graph Message Passing (HA-SGMP).
-        Smooths intra-subtype dropout noise while preserving sharp boundaries for rare cell types.
-        """
+        """Anchor-bounded, boundary-gated subspace graph smoothing (HA-SGMP)."""
         if y_train is not None or getattr(self, "hasgmp_feat_w", None) is None:
             if y_train is not None:
                 self.n_train_cells_ = len(y_train)
@@ -683,7 +660,7 @@ class ScPathProtoModel:
             self.last_knn_eta_ = None
             return H_in.astype(np.float32)
 
-        # Construct peer neighborhood in memory-bounded chunks to prevent O(N^2) RAM blowup on large atlases
+        # Query anchor neighbors in chunks to bound memory
         N = H_in.shape[0]
         H_w = (H_in * self.hasgmp_feat_w[None, :]).astype(np.float32)
         H_norm = normalize(H_w, norm="l2", axis=1).astype(np.float32)
@@ -769,10 +746,7 @@ class ScPathProtoModel:
         y: Optional[np.ndarray] = None,
         is_training: bool = False,
     ) -> Tuple[np.ndarray, float]:
-        """
-        Module 3A: Composition-Decoupled Prototype Moment Alignment (Proto-Align).
-        Decouples biological cell-type composition differences from pure technical batch shift.
-        """
+        """Composition-decoupled batch moment alignment (Proto-Align)."""
         if not self.config.use_proto_align or batch_ids is None:
             return Features, 0.0
 
@@ -854,11 +828,7 @@ class ScPathProtoModel:
         batch_val: Optional[np.ndarray] = None,
         X_full: Optional[Any] = None,
     ) -> "ScPathProtoModel":
-        """
-        Trains scPathProto with multi-objective optimization (ZIRG denoising,
-        MPCA pathway tokenization, HA-SGMP graph message passing, Hyperspherical
-        Prototype Contrastive Alignment, and Dirichlet Evidential Head).
-        """
+        """Fit scPathProto parameters on reference counts, labels, and batch IDs."""
         valid_tr = (y_train >= 0)
         if not np.all(valid_tr):
             X_train = X_train[valid_tr]
@@ -875,21 +845,21 @@ class ScPathProtoModel:
             set(int(b) for b in np.unique(batch_train)) if batch_train is not None else set()
         )
 
-        # Step 1: ZIRG Denoising
+        # ZIRG denoising
         X_den, rec_loss = self._apply_zirg_denoising(X_train, is_training=True)
 
-        # Step 2: Pathway Tokenization & Self-Attention
+        # MPCA pathway tokens and subspace
         H_tokens, beta_path = self._compute_pathway_tokens(X_den, y=y_train, is_training=True)
 
-        # Step 3: Cross-batch Composition-Decoupled Prototype Moment Alignment
+        # Proto-Align batch alignment
         H_aligned, align_loss = self._align_batches_ot(H_tokens, batch_ids=batch_train, y=y_train, is_training=True)
 
-        # Step 4: Heterophily-Aware Subspace Graph Message Passing
+        # HA-SGMP smoothing
         H_graph = self._apply_hasgmp(H_aligned, batch_ids=batch_train, y_train=y_train)
         self.H_ref_bank = H_aligned.copy()
         self.batch_ref_bank = batch_train.copy() if batch_train is not None else None
 
-        # Step 5: Class-balanced Rare-Aware Hyperspherical Prototype & Discriminative Learning
+        # Hyperspherical prototypes and dual-stream classifiers
         class_counts = np.array([max(1, np.sum(y_train == c)) for c in range(C)], dtype=np.float32)
         self.class_priors = class_counts / class_counts.sum()
         min_count = class_counts.min()
@@ -943,7 +913,7 @@ class ScPathProtoModel:
         clf_unweighted.fit(H_clf_in, y_train)
         self.clf_unweighted = clf_unweighted
 
-        # Unit-hypersphere gene & pathway epistemic skip classifier (preserves spherical novel-marker orthogonality)
+        # Skip-stream logistic classifier
         F_epi_tr = self._build_skip_features(X_train, X_den)
         clf_skip = LogisticRegression(
             C=1.5,
@@ -954,7 +924,7 @@ class ScPathProtoModel:
         clf_skip.fit(F_epi_tr, y_train, sample_weight=sample_weights)
         self.clf_skip = clf_skip
 
-        # High-resolution pathway- & ZIRG-weighted unit-hypersphere max-margin stream
+        # Pathway- and ZIRG-weighted linear SVM stream
         self._fit_highres_selector(X_train, y_train, X_full=X_full)
         F_margin_tr = self._build_margin_features(X_train, X_den, X_full=X_full)
         c_skip = 0.28 if C >= 30 else 0.16
@@ -965,8 +935,9 @@ class ScPathProtoModel:
             random_state=self.config.seed + 3,
         )
         if C >= 30 and len(y_train) >= 8000:
-            with joblib.parallel_backend("threading", n_jobs=8):
-                clf_margin = OneVsRestClassifier(base_svc, n_jobs=8)
+            n_ovr_jobs = max(1, int(getattr(self.config, "n_jobs", 8)))
+            with joblib.parallel_backend("threading", n_jobs=n_ovr_jobs):
+                clf_margin = OneVsRestClassifier(base_svc, n_jobs=n_ovr_jobs)
                 clf_margin.fit(F_margin_tr, y_train)
         else:
             clf_margin = base_svc
@@ -995,12 +966,12 @@ class ScPathProtoModel:
                 self.class_pathway_profiles[c] = p_prof / (np.linalg.norm(p_prof) + 1e-8)
                 self.class_gene_profiles[c] = X_den[mask_c].mean(axis=0)
 
-        # Calibrate reference out-of-reference residual scale in batch-aligned subspace (platform-invariant)
+        # Reference 85th percentile for out-of-reference cosine residual
         H_al_norm = normalize(H_aligned, norm="l2", axis=1)
         oor_energy_tr = np.maximum(0.0, 1.0 - np.max(H_al_norm @ self.class_pathway_profiles.T, axis=1))
         self.oor_ref_scale_ = float(np.percentile(oor_energy_tr, 85) + 1e-6)
 
-        # Iterative Hyperspherical Prototype & Evidential Calibration across epochs
+        # Projected angular-margin updates for W_proj and prototypes
         self.training_history = []
         W_opt = self.proj_W.copy()
         proto_opt = prototypes.copy()
@@ -1104,7 +1075,11 @@ class ScPathProtoModel:
         """
         X_den, _ = self._apply_zirg_denoising(X, is_training=False)
         H_tokens, beta_path = self._compute_pathway_tokens(X_den, is_training=False)
-        T_path = H_tokens[:, :min(H_tokens.shape[1], self.P_total)]
+        T_path = (
+            self.last_T_contextual_
+            if (self.config.use_mpca and getattr(self, "last_T_contextual_", None) is not None)
+            else H_tokens
+        )
         H_aligned, _ = self._align_batches_ot(H_tokens, batch_ids=batch_ids, is_training=False)
         H_graph = self._apply_hasgmp(
             H_aligned,
@@ -1171,7 +1146,7 @@ class ScPathProtoModel:
         elif is_multibatch_ref:
             w_evid = 0.48
         else:
-            # Single-reference-batch regime: leverage high-resolution pathway-weighted margin stream
+            # Single-batch reference uses extended training-set genes
             w_evid = 0.16 if C >= 30 else 0.34
 
         if getattr(self, "clf_margin", None) is not None and w_evid < 1.0:
@@ -1184,7 +1159,7 @@ class ScPathProtoModel:
                 gate_rare = (raw_skip_d > gate_thr).astype(np.float32)
                 raw_skip_d = raw_skip_d + self.rare_skip_margins_[None, :] * gate_rare
 
-            # Heterophily-gated neighborhood margin smoothing when HA-SGMP is enabled on dense query cohorts
+            # Apply boundary-gated smoothing to margin logits on query batches
             if (
                 self.config.use_hasgmp
                 and len(X) >= 400
@@ -1207,7 +1182,7 @@ class ScPathProtoModel:
             probs = probs_evid
 
         if self.config.use_evidential:
-            # Margin- and entropy-aware Dirichlet evidence modulated by prototype affinity and OOR residual
+            # Compute Dirichlet evidence and epistemic vacuity
             if C >= 2:
                 part_logits = np.partition(evid_logits, kth=C - 2, axis=1)
                 logit_margin = np.maximum(0.0, part_logits[:, -1] - part_logits[:, -2])
@@ -1227,7 +1202,6 @@ class ScPathProtoModel:
             vacuity = (float(C) / S.squeeze(-1)).astype(np.float32)
             unc_sub = 1.0 - np.max(probs_sub, axis=1)
             unc_skip = 1.0 - np.max(probs_epi_skip, axis=1)
-            pred_uncertainty = 0.55 * unc_sub + 0.45 * unc_skip
             ns_sub = 0.45 * unc_sub + 0.35 * (1.0 - max_cos_sim) + 0.20 * vacuity
             novelty_score = (0.55 * ns_sub + 0.45 * unc_skip).astype(np.float32)
         else:
@@ -1248,11 +1222,40 @@ class ScPathProtoModel:
             "T_pathway": T_path,
         }
 
+    def compute_two_hop_attribution(
+        self,
+        X: np.ndarray,
+        y: np.ndarray,
+        eps: float = 1e-8,
+    ) -> np.ndarray:
+        """
+        Closed-form two-hop gene-to-pathway attribution matrix Attr(c, g) in [0, 1].
+        Returns shape (C, G).
+        """
+        X_den, _ = self._apply_zirg_denoising(X, is_training=False)
+        X_std = self.gene_scaler.transform(X_den)
+        W_known = self.W_pg[: self.P_known]
+        T_raw = X_std @ W_known.T
+        T_attr = (T_raw - T_raw.mean(axis=0, keepdims=True)) / (T_raw.std(axis=0, keepdims=True) + 1e-6)
+        C = self.prototypes.shape[0]
+        G = X_den.shape[1]
+        attr = np.zeros((C, G), dtype=np.float32)
+        y_arr = np.asarray(y, dtype=np.int64)
+        for c in range(C):
+            m_c = (y_arr == c)
+            if not np.any(m_c):
+                continue
+            t_bar = np.maximum(0.0, T_attr[m_c].mean(axis=0))
+            dx_pos = np.maximum(0.0, X_den[m_c].mean(axis=0) - X_den[~m_c].mean(axis=0)) if np.any(~m_c) else np.maximum(0.0, X_den[m_c].mean(axis=0))
+            raw_attr = (t_bar @ W_known) * dx_pos
+            attr[c] = (raw_attr / (float(np.max(raw_attr)) + eps)).astype(np.float32)
+        return attr
 
-# Standalone reference baseline implementations
+
+# Standalone baseline classifiers
 class BaselineAnnotator:
     """
-    Implements 6 peer-reviewed baseline paradigms for scRNA-seq cell type annotation:
+    Lightweight standalone baseline classifiers for quick testing:
     1. SingleR-Corr: Reference Spearman/Pearson correlation matching
     2. CellTypist-LR: L2-regularized Logistic Regression with stochastic marker scaling
     3. ACTINN-MLP: 3-layer Deep Multi-Layer Perceptron neural network

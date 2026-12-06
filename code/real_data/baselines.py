@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Wrappers around baseline annotation methods and scPathProto.
+Wrappers for baseline cell-type annotation methods.
 
-| Name           | Implementation                                                 | Reference |
-|----------------|----------------------------------------------------------------|-----------|
-| SingleR        | `singler` (BiocPy port, default settings)                      | Aran et al., Nat Immunol 2019 |
-| CellTypist     | `celltypist.train` / `celltypist.annotate`                     | Domínguez Conde et al., Science 2022 |
-| scANVI         | `scvi-tools` SCVI -> SCANVI + scArches query surgery           | Xu et al., Mol Syst Biol 2021; Lotfollahi et al., Nat Biotechnol 2022 |
-| TOSICA         | `code/third_party/TOSICA` (commit in COMMIT.txt)               | Chen et al., Nat Commun 2023 |
-| SVM            | `CalibratedClassifierCV(LinearSVC())` (`SVM_rejection`)        | Abdelaal et al., Genome Biol 2019 |
+| Name in tables | Implementation used                                             | Reference |
+|----------------|-----------------------------------------------------------------|-----------|
+| SingleR        | `singler` (BiocPy port of SingleR, same algorithm/defaults)     | Aran et al., Nat Immunol 2019 |
+| CellTypist     | `celltypist.train` / `celltypist.annotate` (standard package)   | Domínguez Conde et al., Science 2022 |
+| scANVI         | `scvi-tools` SCVI -> SCANVI + scArches query surgery  | Xu et al., Mol Syst Biol 2021; Lotfollahi et al., Nat Biotechnol 2022 |
+| TOSICA         | TOSICA reference code (see third_party/TOSICA/COMMIT.txt) | Chen et al., Nat Commun 2023 |
+| SVM            | `CalibratedClassifierCV(LinearSVC())`, exactly the SVM_rejection  | Abdelaal et al., Genome Biol 2019 |
+|                | classifier of the Abdelaal benchmark                            |           |
 
-Each wrapper implements ``fit(adata_train, label_key)`` and ``predict(adata_test)``.
-Inputs are AnnData objects with log1p-normalized ``X`` and raw counts in
-``layers['counts']``. ``predict`` returns a dict with ``labels``, ``confidence``,
-and ``proba`` (DataFrame or None).
+Every wrapper exposes ``fit(adata_train, label_key)`` and ``predict(adata_test)``.
+Inputs are AnnData with log1p-normalised ``X`` and raw counts in
+``layers['counts']``. ``predict`` returns a dict with
+    labels      (n,) predicted label strings
+    confidence  (n,) higher = more confident that the cell is a known type
+    proba       (n, C) DataFrame of class probabilities, or None if the method
+                does not output probabilities (SingleR)
+Methods only see training labels; test labels are never passed in.
 """
 
 from __future__ import annotations
@@ -68,11 +73,7 @@ class BaseAnnotator:
             "confidence": np.asarray(confidence, dtype=np.float64),
             "proba": proba,
         }
-
-
-# -----------------------------------------------------------------------------
 # SVM (Abdelaal et al. 2019 reference implementation)
-# -----------------------------------------------------------------------------
 class SVMAnnotator(BaseAnnotator):
     """Linear SVM with Platt-calibrated probabilities (Abdelaal 'SVM_rejection')."""
 
@@ -102,11 +103,7 @@ class SVMAnnotator(BaseAnnotator):
             return self._pack(lab, P.max(1), proba)
         d = self.clf_.decision_function(X)
         return self._pack(self.clf_.predict(X), d.max(1), None)
-
-
-# -----------------------------------------------------------------------------
-# CellTypist (official)
-# -----------------------------------------------------------------------------
+# CellTypist 
 class CellTypistAnnotator(BaseAnnotator):
     name = "CellTypist"
 
@@ -115,7 +112,7 @@ class CellTypistAnnotator(BaseAnnotator):
 
         a = adata_train if self.features is None else adata_train[:, self.features]
         a = ad.AnnData(X=a.X.copy(), obs=a.obs[[label_key]].copy(), var=pd.DataFrame(index=a.var_names))
-        # Official recommended workflow for custom models (CellTypist docs / tutorial):
+        # Standard CellTypist custom-model workflow:
         # log1p-normalised (10,000 counts) input, two-pass feature selection.
         self.model_ = celltypist.train(
             a, labels=label_key, n_jobs=self.n_jobs, feature_selection=True,
@@ -132,11 +129,7 @@ class CellTypistAnnotator(BaseAnnotator):
         P = res.probability_matrix.loc[a.obs_names]
         lab = res.predicted_labels.loc[a.obs_names, "predicted_labels"].astype(str).to_numpy()
         return self._pack(lab, P.max(axis=1).to_numpy(), P)
-
-
-# -----------------------------------------------------------------------------
-# SingleR (BiocPy port, official algorithm)
-# -----------------------------------------------------------------------------
+# SingleR (BiocPy)
 class SingleRAnnotator(BaseAnnotator):
     name = "SingleR"
     outputs_probability = False
@@ -168,11 +161,7 @@ class SingleRAnnotator(BaseAnnotator):
         except Exception:  # noqa: BLE001
             pass
         return out
-
-
-# -----------------------------------------------------------------------------
-# scANVI (official scvi-tools; scArches surgery for the query)
-# -----------------------------------------------------------------------------
+# scANVI + scArches query surgery
 class ScanviAnnotator(BaseAnnotator):
     name = "scANVI"
 
@@ -229,7 +218,7 @@ class ScanviAnnotator(BaseAnnotator):
             # Validation / intra-dataset cells belong to reference batches already seen during training
             P = self.lvae_.predict(q, soft=True)
         else:
-            # Unseen query batches: run official scArches query surgery
+            # Unseen query batches: scArches surgery
             scvi.model.SCANVI.prepare_query_anndata(q, self.lvae_)
             qm = scvi.model.SCANVI.load_query_data(q, self.lvae_)
             qm.train(max_epochs=self.kwargs.get("query_epochs", 100), plan_kwargs=dict(weight_decay=0.0),
@@ -239,11 +228,7 @@ class ScanviAnnotator(BaseAnnotator):
         P = P[[c for c in P.columns if c != "Unknown"]]
         lab = P.columns.to_numpy()[P.to_numpy().argmax(1)]
         return self._pack(lab, P.max(axis=1).to_numpy(), P)
-
-
-# -----------------------------------------------------------------------------
-# TOSICA (official code, default hyper-parameters)
-# -----------------------------------------------------------------------------
+# TOSICA
 class TosicaAnnotator(BaseAnnotator):
     name = "TOSICA"
 
@@ -291,11 +276,7 @@ class TosicaAnnotator(BaseAnnotator):
         wd = getattr(self, "workdir_", None)
         if wd and os.path.isdir(wd):
             shutil.rmtree(wd, ignore_errors=True)
-
-
-# -----------------------------------------------------------------------------
-# scPathProto (this work) -- adapter to code/model.py
-# -----------------------------------------------------------------------------
+# scPathProto adapter
 class ScPathProtoAnnotator(BaseAnnotator):
     """
     Adapter that feeds real data into ``ScPathProtoModel`` (code/model.py).

@@ -32,7 +32,7 @@ class HTTPRangeFile(io.RawIOBase):
         self._cache = b""
         self.size = self._fetch_size()
 
-    # --- HTTP helpers -------------------------------------------------------
+    # HTTP helpers
     def _request(self, start: int, end: int) -> bytes:
         last_err: Optional[Exception] = None
         for attempt in range(self.retries):
@@ -61,7 +61,7 @@ class HTTPRangeFile(io.RawIOBase):
                 raise IOError("Server reports neither Content-Range nor Content-Length")
             return int(cl)
 
-    # --- io.RawIOBase API ---------------------------------------------------
+    # RawIOBase interface
     def readable(self) -> bool:
         return True
 

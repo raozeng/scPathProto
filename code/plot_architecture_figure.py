@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Render the scPathProto model architecture schematic (`fig0_model_architecture.pdf/.png`)
-and graphical abstract (`graphical_abstract.pdf/.png`).
+Generate Fig. 1 (framework overview) and the graphical abstract.
+Renders `fig0_model_architecture.pdf/.png` and `graphical_abstract.pdf/.png`.
 """
 
 import csv
@@ -30,7 +30,7 @@ from matplotlib.patches import (
 )
 from matplotlib.path import Path
 
-# Global font and vector output settings
+# Font and PDF embedding settings
 plt.rcParams.update(
     {
         "font.family": "sans-serif",
@@ -44,42 +44,42 @@ plt.rcParams.update(
 
 # Color palette
 PAL = {
-    # Navy-blue (panel a)
+    # Stage a colors
     "navy_dark": "#2E4D72",
     "navy_mid": "#4E769E",
     "navy_cerulean": "#5186A8",
     "navy_sub": "#DFECF3",
     "navy_bg": "#F4F8FC",
     "navy_edge": "#B7CFE2",
-    # Teal (panel b)
+    # Stage b colors
     "teal_dark": "#2D6B64",
     "teal_mid": "#43877E",
     "teal_sage": "#76A89D",
     "teal_sub": "#D6ECE8",
     "teal_bg": "#F2FAF8",
     "teal_edge": "#A9D3CB",
-    # Purple (panel c)
+    # Stage c colors
     "iris_dark": "#5E468A",
     "iris_mid": "#7862A8",
     "iris_soft": "#B1A3D4",
     "iris_sub": "#E5E0F5",
     "iris_bg": "#F6F4FC",
     "iris_edge": "#C5B9E0",
-    # Amber (panel d)
+    # Stage d colors
     "amber_dark": "#9D6833",
     "amber_mid": "#C28B4E",
     "amber_soft": "#DFBA88",
     "amber_sub": "#F4EBD7",
     "amber_bg": "#FAF5EA",
     "amber_edge": "#DEC59D",
-    # Burgundy-rose (panel e)
+    # Stage e colors
     "rose_dark": "#914153",
     "rose_mid": "#BC6E80",
     "rose_soft": "#DDAAB7",
     "rose_sub": "#F2E2E6",
     "rose_bg": "#FAF3F5",
     "rose_edge": "#DFB6C0",
-    # Panel f and neutrals
+    # Stage f and neutral colors
     "out_bg": "#F4F9F6",
     "out_edge": "#B5D3C4",
     "ink_dark": "#2B3542",
@@ -93,9 +93,7 @@ REF_CONTACT_CMAP = LinearSegmentedColormap.from_list(
     ["#F5F9EE", "#DBE9D8", "#8BBCC3", "#5186A8", "#2E4D72"],
     N=256,
 )
-
-
-# Shared drawing primitives
+# Drawing helpers
 def add_box(
     ax,
     x,
@@ -332,13 +330,11 @@ def add_ortho_arrow(
     _draw_arrowhead_polygon(
         ax, x_end, y_end, ux, uy, head_len=hl, head_width=hw, notch=notch, color=color, halo=halo, zorder=zorder + 1
     )
-
-
-# Vector panel drawing helpers
-def draw_nc_panel(ax, x, y, w, h, letter, title, bg, edge, title_color):
-    """Draw a stage panel container with bold lowercase panel label."""
+# Vector illustration helpers
+def draw_stage_panel(ax, x, y, w, h, letter, title, bg, edge, title_color):
+    """Draw a stage panel container with bold lowercase panel letter."""
     add_box(ax, x, y, w, h, fc=bg, ec=edge, lw=1.05, r=0.14, zorder=1)
-    # Panel letter (a-f)
+    # Bold lowercase panel letter (a-f)
     ax.text(
         x + 0.14,
         y + h - 0.28,
@@ -362,7 +358,7 @@ def draw_nc_panel(ax, x, y, w, h, letter, title, bg, edge, title_color):
         va="center",
         zorder=5,
     )
-    # Header divider line
+    # Header underline
     ax.plot(
         [x + 0.14, x + w - 0.14],
         [y + h - 0.54, y + h - 0.54],
@@ -374,7 +370,7 @@ def draw_nc_panel(ax, x, y, w, h, letter, title, bg, edge, title_color):
 
 
 def draw_bezier_ribbon(ax, x0, y0, h0, x1, y1, h1, color, alpha=0.32, zorder=4):
-    """Draw a cubic Bezier Sankey ribbon."""
+    """Draw a cubic Bezier ribbon between two x-coordinates."""
     xm = 0.5 * (x0 + x1)
     verts = [
         (x0, y0 + 0.5 * h0),
@@ -411,7 +407,7 @@ def draw_bezier_ribbon(ax, x0, y0, h0, x1, y1, h1, color, alpha=0.32, zorder=4):
 
 
 def draw_borderless_expr_matrix(ax, x0, y0, w, h, mat, obs_color, imp_color, show_zeros=True, zorder=4):
-    """Draw a 6x5 expression matrix (observed=blue, recovered=amber, zero=gray)."""
+    """Draw a 6x5 expression matrix schematic."""
     rows, cols = mat.shape
     cw = w / cols
     ch = h / rows
@@ -490,16 +486,14 @@ def draw_gate_x_marker(ax, cx, cy, r=0.085, color="#914153", zorder=8):
     d = 0.42 * r
     ax.plot([cx - d, cx + d], [cy - d, cy + d], color=color, lw=1.4, solid_capstyle="round", zorder=zorder + 1)
     ax.plot([cx - d, cx + d], [cy + d, cy - d], color=color, lw=1.4, solid_capstyle="round", zorder=zorder + 1)
-
-
-# Architecture figure (`fig0_model_architecture`)
+# Figure 1: Model Architecture (`fig0_model_architecture`)
 def generate_architecture_figure(
     out_pdf_paper: str = "figures/fig0_model_architecture.pdf",
     out_png_paper: str = "figures/fig0_model_architecture.png",
     out_pdf_results: str = "results/figures/fig0_model_architecture.pdf",
     out_png_results: str = "results/figures/fig0_model_architecture.png",
 ):
-    """Render the 6-panel architecture overview figure (16.6 x 9.6 in)."""
+    """Render Figure 1 architecture schematic (16.6 x 9.6 in)."""
     W, H = 16.6, 9.6
     fig = plt.figure(figsize=(W, H), dpi=300, facecolor="#FFFFFF")
     ax = fig.add_axes([0.0, 0.0, 1.0, 1.0], facecolor="#FFFFFF")
@@ -508,10 +502,12 @@ def generate_architecture_figure(
     ax.set_aspect("equal")
     ax.axis("off")
 
-    # Panel grid layout (2 rows x 3 columns)
-
-    # Panel a: Multi-Platform ZIRG Denoising
-    draw_nc_panel(
+    # Title is provided in the figure caption.
+    # Panel grid coordinates (2 rows x 3 cols)
+    # Col 1: 0.12 -> 5.34 (w=5.22) | Col 2: 5.70 -> 10.92 (w=5.22) | Col 3: 11.28 -> 16.48 (w=5.20)
+    # Row 1: 5.18 -> 9.48 (h=4.30) | Row 2: 0.12 -> 4.44 (h=4.32)
+    # PANEL a: Multi-Platform ZIRG Denoising [Oxford Navy]
+    draw_stage_panel(
         ax, 0.12, 5.18, 5.22, 4.30,
         "a", "Multi-Platform ZIRG Denoising",
         PAL["navy_bg"], PAL["navy_edge"], PAL["navy_dark"],
@@ -605,7 +601,7 @@ def generate_architecture_figure(
     add_box(ax, 3.96, 5.84, 1.24, 1.88, fc="#FFFFFF", ec=PAL["amber_edge"], lw=0.95, r=0.07, zorder=2)
     draw_borderless_expr_matrix(ax, 4.01, 5.90, 1.14, 1.76, denoised_mat, PAL["navy_mid"], PAL["amber_mid"], show_zeros=True, zorder=4)
 
-    # Color legend above denoised matrix
+    # Color legend
     leg_items_a = [
         (8.66, PAL["navy_mid"], "Observed"),
         (8.34, PAL["amber_mid"], "Recovered"),
@@ -620,15 +616,14 @@ def generate_architecture_figure(
 
     # Connector a -> b (x: 5.34 -> 5.70)
     add_arrow(ax, 5.36, 7.26, 5.68, 7.26, color=PAL["navy_dark"], lw=2.4, head_len=0.12, head_width=0.105)
-
-    # Panel b: Hybrid curated and de novo MPCA
-    draw_nc_panel(
+    # PANEL b: Hybrid Curated + De Novo MPCA [Forest Teal]
+    draw_stage_panel(
         ax, 5.70, 5.18, 5.22, 4.30,
         "b", "Hybrid Curated + De Novo MPCA",
         PAL["teal_bg"], PAL["teal_edge"], PAL["teal_dark"],
     )
 
-    # Left: hybrid pathway mask heatmap and ANOVA weight bars
+    # Hybrid gene-set mask and ANOVA weight bars
     ax.text(6.74, 8.70, "Hybrid Mask + F-Wt.", fontsize=11.6, fontweight="bold", color=PAL["teal_dark"], ha="center", va="center")
     cur_mask = np.array(
         [
@@ -653,7 +648,7 @@ def generate_architecture_figure(
             ax.add_patch(
                 Rectangle((rx + 0.012, ry + 0.015), cw_m - 0.024, ch_m - 0.03, facecolor=fc_m, edgecolor="none", linewidth=0.0, zorder=4)
             )
-        # Horizontal ANOVA F-weight bar beside each row
+        # ANOVA F-weight bar
         bw = 0.46 * f_weights[r]
         ax.add_patch(
             Rectangle((mx0 + mw + 0.06, ry + 0.036), bw, ch_m - 0.072, facecolor=PAL["teal_dark"], edgecolor="none", linewidth=0.0, alpha=0.82, zorder=4)
@@ -663,7 +658,7 @@ def generate_architecture_figure(
     # Dashed divider between Curated & De Novo blocks
     ax.plot([5.84, 7.62], [6.70, 6.70], color=PAL["amber_mid"], lw=1.0, ls="--", zorder=4)
 
-    # Bottom block: 8 de novo regulon slots
+    # Bottom block: 8 de novo gene-program slots
     denovo_y0, denovo_h = 6.12, 0.48
     ch_d = denovo_h / 2.0
     dn_weights = [0.88, 0.76]
@@ -724,7 +719,7 @@ def generate_architecture_figure(
     ax.text(9.84, 8.20, "Pathway\nSVD", fontsize=9.8, fontweight="bold", color=PAL["teal_dark"], ha="center", va="center", linespacing=1.06)
     ax.text(9.82, 6.20, "HVG SVD", fontsize=9.8, fontweight="bold", color=PAL["navy_dark"], ha="center", va="center")
 
-    # Cell embedding vector bar
+    # Subspace embedding bar
     seg_cols = [PAL["teal_dark"], PAL["teal_mid"], PAL["teal_sage"], PAL["navy_cerulean"], PAL["navy_mid"], PAL["iris_mid"], PAL["amber_mid"], PAL["navy_dark"]]
     bar_x, bar_y0, bar_w, bar_h = 10.36, 6.46, 0.32, 1.64
     sh = bar_h / len(seg_cols)
@@ -736,9 +731,8 @@ def generate_architecture_figure(
 
     # Connector b -> c (x: 10.92 -> 11.28)
     add_arrow(ax, 10.94, 7.26, 11.26, 7.26, color=PAL["teal_dark"], lw=2.4, head_len=0.12, head_width=0.105)
-
-    # Panel c: Proto-Align and rare-boundary graph
-    draw_nc_panel(
+    # PANEL c: Proto-Align & Rare-Boundary Graph [Royal Iris]
+    draw_stage_panel(
         ax, 11.28, 5.18, 5.20, 4.30,
         "c", "Proto-Align & Rare-Boundary Graph",
         PAL["iris_bg"], PAL["iris_edge"], PAL["iris_dark"],
@@ -750,7 +744,7 @@ def generate_architecture_figure(
     # Mini-Scatter 1: BEFORE (y: 7.42 -> 8.48)
     add_box(ax, 11.44, 7.42, 2.28, 1.06, fc="#FFFFFF", ec=PAL["iris_edge"], lw=0.85, r=0.07, zorder=2)
     ax.text(11.52, 8.33, "Before", fontsize=9.6, fontweight="bold", color=PAL["ink_mid"], ha="left", va="center", zorder=4)
-    # Protocol legend in upper-right corner
+    # Compact protocol dot key in upper-right corner
     for lx_p, lcol_p, ltxt_p in [(12.22, PAL["navy_mid"], "10x"), (12.74, PAL["amber_mid"], "SS2"), (13.24, PAL["rose_mid"], "inD")]:
         ax.add_patch(Circle((lx_p, 8.33), 0.044, facecolor=lcol_p, edgecolor="none", zorder=5))
         ax.text(lx_p + 0.062, 8.33, ltxt_p, fontsize=9.4, fontweight="bold", color=PAL["ink_mid"], ha="left", va="center", zorder=5)
@@ -783,7 +777,7 @@ def generate_architecture_figure(
         ax.scatter(12.14 + rng_c.normal(0, 0.11, 4), 6.42 + rng_c.normal(0, 0.085, 4), s=24, marker="o", color=gcol, alpha=0.88, edgecolors="#FFFFFF", lw=0.4, zorder=5)
         ax.scatter(13.10 + rng_c.normal(0, 0.11, 4), 6.40 + rng_c.normal(0, 0.085, 4), s=24, marker="^", color=gcol, alpha=0.88, edgecolors="#FFFFFF", lw=0.4, zorder=5)
 
-    # Proto-Align / HA-SGMP summary box below aligned scatter
+    # Alignment summary label
     add_box(ax, 11.42, 5.30, 2.32, 0.52, fc=PAL["iris_sub"], ec="none", lw=0.0, r=0.09, zorder=3)
     ax.text(12.58, 5.56, "Homophilic κ = 0.78\nvs. Hetero 0.53", fontsize=9.6, fontweight="bold", color=PAL["iris_dark"], ha="center", va="center", linespacing=1.15, zorder=4)
 
@@ -814,7 +808,7 @@ def generate_architecture_figure(
         ax.add_patch(Circle((mx, my), 0.098, facecolor=PAL["iris_mid"], edgecolor="#FFFFFF", lw=0.9, zorder=6))
     ax.text(14.74, 8.24, "Major Lineage", fontsize=10.0, fontweight="bold", color=PAL["iris_dark"], ha="center", va="center", zorder=6)
 
-    # Rare lineage cluster (lower-right; solid internal homophilic edges)
+    # Rare cell-type cluster with internal homophilic edges
     ax.add_patch(Ellipse((15.74, 6.62), 0.88, 0.78, facecolor=PAL["rose_sub"], edgecolor="none", alpha=0.72, zorder=3))
     rare_nodes = [(15.58, 6.76), (15.96, 6.68), (15.74, 6.40)]
     for u, v in [(0, 1), (1, 2), (0, 2)]:
@@ -830,21 +824,20 @@ def generate_architecture_figure(
         ax.add_patch(Circle((rx, ry), 0.094, facecolor=PAL["rose_mid"], edgecolor="#FFFFFF", lw=0.9, zorder=6))
     ax.text(15.72, 6.14, "Rare (<2.5%)", fontsize=9.8, fontweight="bold", color=PAL["rose_dark"], ha="center", va="center", zorder=6)
 
-    # Blocked heterophilic cross-boundary edges with X markers
+    # Gated heterophilic cross-boundary edges
     cross_edges = [(major_nodes[2], rare_nodes[0]), (major_nodes[5], rare_nodes[0]), (major_nodes[5], rare_nodes[2])]
     for (x1, y1), (x2, y2) in cross_edges:
         ax.plot([x1, x2], [y1, y2], color=PAL["rose_dark"], lw=1.35, ls="--", alpha=0.82, zorder=5)
         draw_gate_x_marker(ax, 0.5 * (x1 + x2), 0.5 * (y1 + y2), r=0.082, color=PAL["rose_dark"], zorder=8)
 
-    # Clean large legend below graph (9.8 pt bold)
+    # Graph edge legend
     ax.plot([14.04, 14.34], [5.72, 5.72], color=PAL["teal_dark"], lw=2.1)
     ax.text(14.42, 5.72, "Homophilic smooth", fontsize=9.8, fontweight="bold", color=PAL["teal_dark"], ha="left", va="center")
     ax.plot([14.04, 14.34], [5.40, 5.40], color=PAL["rose_dark"], lw=1.4, ls="--")
     draw_gate_x_marker(ax, 14.19, 5.40, r=0.062, color=PAL["rose_dark"], zorder=8)
     ax.text(14.42, 5.40, "Heterophilic blocked", fontsize=9.8, fontweight="bold", color=PAL["rose_dark"], ha="left", va="center")
-
-    # Inter-row routing connectors
-    # Track 2 (Under-pass White-Box Pathway Trace): Panel b -> Panel f (y = 4.60, lower zorder=8)
+    # Inter-row routing spine (y: 4.44 -> 5.18)
+    # Pathway trace connector: Panel b -> Panel f
     add_ortho_arrow(
         ax,
         [(8.31, 5.16), (8.31, 4.60), (13.88, 4.60), (13.88, 4.46)],
@@ -862,7 +855,7 @@ def generate_architecture_figure(
         fontsize=10.8, fontweight="bold", color=PAL["teal_dark"], ha="center", va="center", zorder=14,
     )
 
-    # Primary route: Panel c -> Panel d (over-pass bridge over Track 2)
+    # Primary flow connector: Panel c -> Panel d
     add_ortho_arrow(
         ax,
         [(13.88, 5.16), (13.88, 4.96), (2.73, 4.96), (2.73, 4.46)],
@@ -887,9 +880,8 @@ def generate_architecture_figure(
         5.42, 4.96, "Aligned, Rare-Preserved Embedding",
         fontsize=11.0, fontweight="bold", color=PAL["iris_dark"], ha="center", va="center", zorder=14,
     )
-
-    # Panel d: Hyperspherical rare-margin fusion
-    draw_nc_panel(
+    # PANEL d: Hyperspherical Rare-Margin Fusion [Warm Amber-Bronze]
+    draw_stage_panel(
         ax, 0.12, 0.12, 5.22, 4.32,
         "d", "Hyperspherical Rare-Margin Fusion",
         PAL["amber_bg"], PAL["amber_edge"], PAL["amber_dark"],
@@ -949,7 +941,7 @@ def generate_architecture_figure(
     ax.text(1.48, 0.68, "Orthonormal/ETF Prototypes", fontsize=10.4, fontweight="bold", color=PAL["amber_dark"], ha="center", va="center")
     ax.text(1.48, 0.38, "Inverse-freq rare margin", fontsize=9.6, color=PAL["ink_mid"], ha="center", va="center")
 
-    # Right half: adaptive dual-stream fusion and probability bars
+    # Dual-stream fusion and probability bars
     ax.text(4.04, 3.68, "Dual-Stream Fusion", fontsize=11.8, fontweight="bold", color=PAL["amber_dark"], ha="center", va="center")
     add_box(ax, 2.88, 2.74, 1.12, 0.68, fc=PAL["amber_sub"], ec=PAL["amber_edge"], lw=0.95, r=0.08, zorder=4)
     ax.text(3.44, 3.08, "Subspace\nPrototype", fontsize=10.2, fontweight="bold", color=PAL["amber_dark"], ha="center", va="center", linespacing=1.12, zorder=5)
@@ -964,7 +956,7 @@ def generate_architecture_figure(
     ax.text(4.05, 2.15, "+", fontsize=13.5, fontweight="bold", color="#FFFFFF", ha="center", va="center", zorder=7)
     add_arrow(ax, 4.05, 1.96, 4.05, 1.72, color=PAL["amber_dark"], lw=1.8, head_len=0.085, head_width=0.075, halo=False)
 
-    # Horizontal class probability bars
+    # Class probability bars
     add_box(ax, 2.88, 0.64, 2.34, 1.02, fc="#FFFFFF", ec=PAL["amber_edge"], lw=0.85, r=0.07, zorder=2)
     prob_rows = [
         ("Type 1", 0.84, PAL["rose_mid"]),
@@ -982,15 +974,14 @@ def generate_architecture_figure(
 
     # Connector d -> e (x: 5.34 -> 5.70)
     add_arrow(ax, 5.36, 2.24, 5.68, 2.24, color=PAL["amber_dark"], lw=2.4, head_len=0.12, head_width=0.105)
-
-    # Panel e: Evidential uncertainty and open-set rejection
-    draw_nc_panel(
+    # PANEL e: Evidential Uncertainty & Open-Set [Berry Burgundy-Rose]
+    draw_stage_panel(
         ax, 5.70, 0.12, 5.22, 4.32,
         "e", "Evidential Uncertainty & Open-Set",
         PAL["rose_bg"], PAL["rose_edge"], PAL["rose_dark"],
     )
 
-    # Left half: Dirichlet evidence simplex
+    # Dirichlet evidence simplex
     ax.text(7.00, 3.68, "Dirichlet Simplex", fontsize=11.8, fontweight="bold", color=PAL["rose_dark"], ha="center", va="center")
     tri_top = np.array([7.00, 3.24])
     tri_bl = np.array([6.00, 1.52])
@@ -1039,7 +1030,7 @@ def generate_architecture_figure(
     ax.text(10.14, 2.94, "Novel", fontsize=9.8, fontweight="bold", color=PAL["rose_dark"], ha="center", va="center", zorder=7)
     ax.text(9.54, 1.90, "Novelty Score", fontsize=9.6, color=PAL["ink_mid"], ha="center", va="center")
 
-    # Branching arrows into 2 spacious decision pills
+    # Decision branch arrows
     add_arrow(ax, 8.91, 1.74, 8.91, 1.44, color=PAL["teal_dark"], lw=1.9, head_len=0.085, head_width=0.075, halo=False)
     add_arrow(ax, 10.17, 1.74, 10.17, 1.44, color=PAL["rose_dark"], lw=1.9, head_len=0.085, head_width=0.075, halo=False)
 
@@ -1053,15 +1044,14 @@ def generate_architecture_figure(
 
     # Connector e -> f (x: 10.92 -> 11.28)
     add_arrow(ax, 10.94, 2.24, 11.26, 2.24, color=PAL["rose_dark"], lw=2.4, head_len=0.12, head_width=0.105)
-
-    # Panel f: Attribution and clinical translation
-    draw_nc_panel(
+    # PANEL f: Attribution and clinical output
+    draw_stage_panel(
         ax, 11.28, 0.12, 5.20, 4.32,
         "f", "Attribution & Clinical Translation",
         PAL["out_bg"], PAL["out_edge"], PAL["teal_dark"],
     )
 
-    # Top half: curved two-hop attribution ribbons
+    # Two-hop attribution ribbons
     ax.text(12.14, 3.72, "Driver Genes", fontsize=10.6, fontweight="bold", color=PAL["navy_dark"], ha="center", va="center")
     ax.text(13.98, 3.72, "GO-BP Pathway", fontsize=10.6, fontweight="bold", color=PAL["teal_dark"], ha="center", va="center")
     ax.text(15.72, 3.72, "Lineage", fontsize=10.6, fontweight="bold", color=PAL["rose_dark"], ha="center", va="center")
@@ -1141,18 +1131,15 @@ def generate_architecture_figure(
         txt_c = "#FFFFFF" if tlbl == "Sev" else PAL["ink_dark"]
         ax.text(15.96, ty, tlbl, fontsize=9.4, fontweight="bold", color=txt_c, ha="center", va="center", zorder=5)
     ax.text(15.96, 0.42, "+5.4 SD", fontsize=9.5, fontweight="bold", color=PAL["rose_dark"], ha="center", va="center")
-
-    # Save PDF and 300-DPI PNG outputs
-    extra_dirs = ["figures", "results/figures"]
+    # Save PDF and PNG (300 DPI)
+    extra_dirs = ["figures"]
     for p in [out_pdf_paper, out_png_paper, out_pdf_results, out_png_results]:
         os.makedirs(os.path.dirname(p), exist_ok=True)
 
     fig.savefig(out_pdf_paper, format="pdf", dpi=300, bbox_inches="tight", pad_inches=0.04)
     fig.savefig(out_png_paper, format="png", dpi=300, bbox_inches="tight", pad_inches=0.04)
-    if os.path.abspath(out_pdf_paper) != os.path.abspath(out_pdf_results):
-        shutil.copy2(out_pdf_paper, out_pdf_results)
-    if os.path.abspath(out_png_paper) != os.path.abspath(out_png_results):
-        shutil.copy2(out_png_paper, out_png_results)
+    shutil.copy2(out_pdf_paper, out_pdf_results)
+    shutil.copy2(out_png_paper, out_png_results)
     for d in extra_dirs:
         os.makedirs(d, exist_ok=True)
         for src_f, fname in [
@@ -1171,7 +1158,7 @@ plot_fig0_architecture = generate_architecture_figure
 
 
 def _load_scpathproto_ece(default_ece: float = 0.0877) -> float:
-    """Read scPathProto 37-task ECE from perf_calibration_ece.csv."""
+    """Dynamically read scPathProto 37-task ECE from perf_calibration_ece.csv."""
     for rel_path in [
         "results/tables/perf_calibration_ece.csv",
         "code/results/tables/perf_calibration_ece.csv",
@@ -1188,7 +1175,7 @@ def generate_graphical_abstract(
     out_pdf_paper: str = "figures/graphical_abstract.pdf",
     out_png_paper: str = "figures/graphical_abstract.png",
 ):
-    """Render the 3-column graphical abstract (13.8 x 5.2 in)."""
+    """Render Graphical Abstract (13.8 x 5.2 in)."""
     W, H = 13.8, 5.2
     fig = plt.figure(figsize=(W, H), dpi=300, facecolor="#FFFFFF")
     ax = fig.add_axes([0.0, 0.0, 1.0, 1.0], facecolor="#FFFFFF")
@@ -1198,7 +1185,7 @@ def generate_graphical_abstract(
     ax.axis("off")
 
     def _draw_ga_column(x, y, w, h, num_str, title, bg, edge, dark_col):
-        """Draw a column container with numbered badge and header divider."""
+        """Draw a column card with circular numbered header badge."""
         add_box(ax, x, y, w, h, fc=bg, ec=edge, lw=1.1, r=0.14, zorder=1)
         cy_hdr = y + h - 0.28
         ax.add_patch(Circle((x + 0.25, cy_hdr), 0.145, facecolor=dark_col, edgecolor="none", zorder=5))
@@ -1232,8 +1219,7 @@ def generate_graphical_abstract(
             alpha=0.85,
             zorder=4,
         )
-
-    # Column 1: scRNA-seq annotation challenges
+    # COLUMN 1 (x: 0.06 -> 4.28, w=4.22): Real-World scRNA-seq Challenges [Oxford Navy]
     _draw_ga_column(
         0.06, 0.08, 4.22, 5.04,
         "1", "Real-World scRNA-seq Challenges",
@@ -1280,7 +1266,7 @@ def generate_graphical_abstract(
         icx, icy = ix + 0.5 * iw, iy + 0.5 * ih
 
         if kind == "sparse":
-            # 4x4 sparse expression count matrix icon
+            # 4x4 sparse count matrix icon
             add_box(ax, ix + 0.08, iy + 0.07, iw - 0.16, ih - 0.14, fc="#FFFFFF", ec=PAL["navy_edge"], lw=0.65, r=0.04, zorder=4)
             mat4 = np.array(
                 [
@@ -1339,7 +1325,7 @@ def generate_graphical_abstract(
             ax.plot([ix + 0.46, ix + 0.61], [iy + 0.36, iy + 0.26], color=PAL["rose_dark"], lw=1.3, ls="--", zorder=5)
             ax.plot([ix + 0.48, ix + 0.63], [iy + 0.50, iy + 0.28], color=PAL["rose_dark"], lw=1.3, ls="--", zorder=5)
         else:
-            # Mini Dirichlet simplex with corner dots cleanly inside triangle + Berry Rose '?' center
+            # Mini Dirichlet simplex icon
             tri = np.array([[icx, iy + 0.69], [ix + 0.10, iy + 0.11], [ix + iw - 0.10, iy + 0.11]])
             ax.add_patch(Polygon(tri, closed=True, facecolor="#FFFFFF", edgecolor=PAL["rose_mid"], lw=1.35, zorder=4))
             for (vx, vy), vc in zip(
@@ -1360,7 +1346,6 @@ def generate_graphical_abstract(
     # Connector 1 -> 2
     add_arrow(ax, 4.30, 2.55, 4.64, 2.55, color=PAL["navy_dark"], lw=2.6, head_len=0.13, head_width=0.115)
     ax.text(4.47, 2.78, "$\\mathbf{X}$", fontsize=11.5, fontweight="bold", color=PAL["navy_dark"], ha="center", va="center")
-
     # Column 2: scPathProto pipeline
     _draw_ga_column(
         4.66, 0.08, 4.22, 5.04,
@@ -1402,13 +1387,13 @@ def generate_graphical_abstract(
         ymid = y0 + 0.5 * c2_h
         add_box(ax, c2_x, y0, c2_w, c2_h, fc="#FFFFFF", ec=ecol, lw=0.95, r=0.09, zorder=2)
 
-        # Left stage icon box
+        # Stage icon box
         ix, iy, iw, ih = c2_x + 0.09, y0 + 0.09, 0.94, 0.72
         add_box(ax, ix, iy, iw, ih, fc=wcol, ec="none", lw=0.0, r=0.07, alpha=0.64, zorder=3)
         icx, icy = ix + 0.5 * iw, iy + 0.5 * ih
 
         if kind == "zirg":
-            # Pathway co-expression recovery icon
+            # Pathway co-expression icon
             hub = (ix + 0.37, icy)
             nbrs = [(ix + 0.16, iy + 0.54), (ix + 0.18, iy + 0.19), (ix + 0.56, iy + 0.54), (ix + 0.56, iy + 0.19)]
             for nx, ny in nbrs:
@@ -1418,7 +1403,7 @@ def generate_graphical_abstract(
             ax.text(hub[0], hub[1] - 0.005, "+", fontsize=10.5, fontweight="bold", color="#FFFFFF", ha="center", va="center", zorder=7)
             draw_check_badge(ax, ix + 0.79, icy, r=0.095, fc=PAL["teal_dark"], zorder=7)
         elif kind == "mpca":
-            # Hybrid curated mask and de novo row icon
+            # Hybrid mask icon
             cur3 = np.array([[1, 1, 0, 1], [0, 1, 1, 0], [1, 0, 1, 1]], dtype=float)
             fw3 = [0.92, 0.72, 0.85]
             mx0, my0, mw, mh = ix + 0.08, iy + 0.28, 0.50, 0.36
@@ -1430,12 +1415,12 @@ def generate_graphical_abstract(
                     ax.add_patch(
                         Rectangle((mx0 + c * cw_m + 0.01, ry + 0.012), cw_m - 0.02, ch_m - 0.024, facecolor=fc_m, edgecolor="none", lw=0.0, zorder=5)
                     )
-                # Horizontal F-weight bar
+                # F-weight bar
                 ax.add_patch(
                     Rectangle((mx0 + mw + 0.04, ry + 0.022), 0.24 * fw3[r], ch_m - 0.044, facecolor=PAL["teal_dark"], edgecolor="none", lw=0.0, alpha=0.90, zorder=5)
                 )
             ax.plot([ix + 0.08, ix + iw - 0.08], [iy + 0.23, iy + 0.23], color=PAL["amber_mid"], lw=1.05, ls="--", zorder=5)
-            # De novo regulon row and weight bar
+            # De novo slot row
             dn_y, dn_h = iy + 0.07, 0.12
             for c in range(4):
                 alp_d = 0.92 if c in (0, 2, 3) else 0.45
@@ -1446,7 +1431,7 @@ def generate_graphical_abstract(
                 Rectangle((mx0 + mw + 0.04, dn_y + 0.015), 0.21, dn_h - 0.03, facecolor=PAL["amber_dark"], edgecolor="none", lw=0.0, alpha=0.92, zorder=5)
             )
         elif kind == "hasgmp":
-            # Boundary-gated k-NN graph icon
+            # Boundary-gated k-NN icon
             ax.add_patch(Ellipse((ix + 0.29, iy + 0.45), 0.44, 0.42, facecolor="#FFFFFF", edgecolor="none", alpha=0.72, zorder=3))
             m_nodes = [(ix + 0.17, iy + 0.53), (ix + 0.36, iy + 0.58), (ix + 0.41, iy + 0.37), (ix + 0.20, iy + 0.32)]
             for u, v in [(0, 1), (1, 2), (2, 3), (3, 0), (0, 2)]:
@@ -1462,7 +1447,7 @@ def generate_graphical_abstract(
                 ax.plot([p1[0], p2[0]], [p1[1], p2[1]], color=PAL["rose_dark"], lw=1.25, ls="--", zorder=5)
                 draw_gate_x_marker(ax, 0.5 * (p1[0] + p2[0]), 0.5 * (p1[1] + p2[1]), r=0.052, color=PAL["rose_dark"], zorder=8)
         else:
-            # Unit hypersphere with rare-class margin and prototypes
+            # Hypersphere prototype icon
             sr = 0.29
             for frac, fc_s, alp_s in [
                 (1.00, "#EBD7B8", 0.70),
@@ -1537,8 +1522,7 @@ def generate_graphical_abstract(
     # Connector 2 -> 3
     add_arrow(ax, 8.90, 2.55, 9.24, 2.55, color=PAL["rose_dark"], lw=2.6, head_len=0.13, head_width=0.115)
     ax.text(9.07, 2.78, "$\\hat{y}_i, u_i$", fontsize=11.0, fontweight="bold", color=PAL["rose_dark"], ha="center", va="center")
-
-    # Column 3: benchmark and clinical summary
+    # COLUMN 3 (x: 9.26 -> 13.74, w=4.48): Benchmark & Translational Impact [Berry Rose]
     _draw_ga_column(
         9.26, 0.08, 4.48, 5.04,
         "3", "Benchmark & Translational Impact",
@@ -1565,12 +1549,12 @@ def generate_graphical_abstract(
         (
             "Calibrated Open-Set Gate",
             f"0.798 AUROC · {scpathproto_ece:.3f} ECE",
-            "Fast CPU (2–12×) · 37 open-set tasks",
+            "Fast CPU (2.1–12.5×) · 37 open-set tasks",
             PAL["teal_dark"], PAL["teal_edge"], PAL["teal_bg"], PAL["ink_mid"], "openset",
         ),
         (
             "Clinical COVID-19 Alerting",
-            "+5.4 SD Chemotaxis Storm",
+            "+5.4 SD Chemotaxis Shift",
             "+34% FCN1+ Vacuity · BALF triage",
             PAL["amber_dark"], PAL["amber_edge"], PAL["amber_bg"], PAL["rose_dark"], "covid",
         ),
@@ -1585,7 +1569,7 @@ def generate_graphical_abstract(
         add_box(ax, px, py, pw, ph, fc=pbg, ec=ecol, lw=0.72, r=0.07, alpha=0.86, zorder=3)
 
         if kind == "snr":
-            # Proportional pathway SNR bars (from mechanistic_summary_stats.csv)
+            # Proportional SNR bars from mechanistic_summary_stats.csv
             # HVG=1.220, Unsup=4.018, MPCA=10.579 (8.67x gain)
             base_y = py + 0.12
             ax.plot([px + 0.09, px + pw - 0.09], [base_y, base_y], color="#B8C4D0", lw=0.95, zorder=4)
@@ -1621,13 +1605,13 @@ def generate_graphical_abstract(
                 zorder=6,
             )
         elif kind == "causal":
-            # Real PBMC Top-Attributed KO Macro-F1 drop + Counterfactual Swap 6.2x Vacuity Ridge
+            # PBMC gene KO and counterfactual swap micro-plot
             ax_l, ax_r = px + 0.11, px + pw - 0.10
             ax_b, ax_t = py + 0.12, py + ph - 0.11
             ax.plot([ax_l, ax_r], [ax_b, ax_b], color="#B8C4D0", lw=0.9, zorder=4)
             ax.plot([ax_l, ax_l], [ax_b, ax_t], color="#B8C4D0", lw=0.9, zorder=4)
 
-            # PBMC top-attributed KO Macro-F1 across K in {0, 5, 10, 20, 40, 80, 150}
+            # PBMC Top-KO Macro-F1 values across K
             ko_x = np.linspace(0.0, 1.0, 7)
             ko_f1 = np.array([0.9282, 0.8787, 0.8731, 0.8433, 0.7688, 0.6298, 0.4920])
             ko_norm = (ko_f1 - 0.42) / (0.98 - 0.42)
@@ -1640,7 +1624,7 @@ def generate_graphical_abstract(
                 zorder=6,
             )
 
-            # PBMC counterfactual swap vacuity curve (alpha = 0.0..1.0, peak 6.16x at 0.9)
+            # Counterfactual swap vacuity curve
             sw_x = np.linspace(0.0, 1.0, 11)
             sw_vac = np.array([0.0632, 0.0691, 0.0760, 0.0863, 0.1021, 0.1264, 0.1644, 0.2264, 0.3132, 0.3894, 0.3002])
             sw_norm = (sw_vac - 0.04) / (0.43 - 0.04)
@@ -1650,7 +1634,7 @@ def generate_graphical_abstract(
             ax.plot(sx_p, sy_p, color=PAL["iris_dark"], lw=1.8, ls="-.", zorder=5)
             ax.scatter([sx_p[9]], [sy_p[9]], s=22, color=PAL["iris_dark"], edgecolors="#FFFFFF", lw=0.5, zorder=7)
         elif kind == "openset":
-            # Known vs. novel score densities with 95% validation cutoff
+            # Known vs novel score density icon
             base_y = py + 0.12
             gx = np.linspace(0.0, 1.0, 90)
             px_g = px + 0.08 + (pw - 0.16) * gx
@@ -1665,7 +1649,7 @@ def generate_graphical_abstract(
             xcut = px + 0.08 + (pw - 0.16) * 0.48
             ax.plot([xcut, xcut], [base_y, py + ph - 0.08], color=PAL["ink_dark"], lw=1.45, ls="--", zorder=6)
         else:
-            # FABP4+ vs. FCN1+ mini-violins and COVID severity strip
+            # Macrophage vacuity and severity heat-strip icon
             vy = np.linspace(0.0, 1.0, 50)
             py_v = py + 0.10 + 0.57 * vy
             xv1, xv2 = px + 0.21, px + 0.56
@@ -1688,14 +1672,14 @@ def generate_graphical_abstract(
                 halo=False,
                 zorder=6,
             )
-            # 3-tile severity escalation strip (HC -> Mod -> Sev)
+            # Severity heat-strip
             for ti, tcol_s in enumerate([PAL["teal_sub"], PAL["amber_soft"], PAL["rose_dark"]]):
                 ty_s = py + 0.49 - ti * 0.19
                 ax.add_patch(
                     Rectangle((px + 0.78, ty_s), 0.20, 0.16, facecolor=tcol_s, edgecolor="none", linewidth=0.0, zorder=5)
                 )
 
-        # Right metrics summary block
+        # Metrics text block
         tx = px + pw + 0.15
         ax.text(tx, ymid + 0.24, otitle, fontsize=10.8, fontweight="bold", color=tcol, ha="left", va="center", zorder=5)
         ax.text(tx, ymid - 0.02, oline1, fontsize=9.6, fontweight="bold", color=PAL["ink_dark"], ha="left", va="center", zorder=5)
@@ -1725,7 +1709,7 @@ def generate_graphical_abstract(
             if os.path.abspath(src_f) != os.path.abspath(dst_f):
                 shutil.copy2(src_f, dst_f)
     plt.close(fig)
-    print(f"[OK] Saved graphical abstract to {out_pdf_paper}")
+    print(f"[OK] Saved Graphical Abstract to {out_pdf_paper}")
 
 
 plot_graphical_abstract = generate_graphical_abstract

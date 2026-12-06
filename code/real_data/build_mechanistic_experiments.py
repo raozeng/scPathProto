@@ -1,18 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Generate mechanistic interpretability and cross-platform stability CSV tables
-in `code/results/tables/` and `results/tables/`:
+build_mechanistic_experiments.py
 
-  Causal attribution and perturbation:
-    - mechanistic_gene_knockout.csv        (PBMC 10Xv2->10Xv3 & Pancreas Baron->Segerstolpe)
-    - mechanistic_pathway_knockout.csv     (PBMC GO-BP pathway-level knockout)
-    - mechanistic_counterfactual_swap.csv  (PBMC CD14+ monocyte -> B cell swap)
-  Cross-platform SNR and error-correction analysis:
-    - mechanistic_cross_platform_snr.csv   (PBMC 7-protocol & Pancreas 4-protocol Bio/Batch SNR)
-    - mechanistic_error_correction_pbmc.csv (7 PBMC cross-platform tasks, scPathProto vs SVM)
-    - mechanistic_smartseq2_rescues.csv    (44 rescued + 6 opposite cells on 10Xv2 -> Smart-Seq2)
-    - mechanistic_summary_stats.csv        (Wilcoxon / Mann-Whitney / AOPC summary statistics)
+Causal attribution perturbation, counterfactual lineage interpolation, and
+cross-platform signal-to-noise / single-cell error analysis.
+Writes summary CSV tables into `results/tables/`.
 """
 
 from __future__ import annotations
@@ -57,7 +50,8 @@ def _compute_train_only_attribution(
 ) -> Tuple[np.ndarray, np.ndarray]:
     """
     Compute training-only two-hop gene attribution matrix `attr_mat[c, g]`
-    and curated GO-BP class pathway z-scores `ct_pw_z[c, p]`.
+    and curated GO-BP class pathway z-scores `ct_pw_z[c, p]`, matching
+    `build_real_figure_tables.py` exactly.
     """
     X_tr_den, _ = model._apply_zirg_denoising(X_tr, is_training=False)
     X_tr_s = model.gene_scaler.transform(X_tr_den)
@@ -118,8 +112,8 @@ def _trapezoid_norm_auc(xs: np.ndarray, ys: np.ndarray) -> float:
     return float(np.trapezoid(ys, xs) / max(1e-8, float(xs[-1] - xs[0])))
 
 
-def run_causal_faithfulness(summary_rows: List[Dict[str, object]]) -> None:
-    print("\n=== Causal Attribution Faithfulness & Counterfactual Perturbation ===")
+def run_plan2_causal_faithfulness(summary_rows: List[Dict[str, object]]) -> None:
+    print("\n=== Causal Attribution Faithfulness and Counterfactual Perturbation ===")
     k_gene_grid = [0, 5, 10, 20, 40, 80, 150]
     rand_seeds = [0, 1, 2, 3, 4]
 
@@ -138,7 +132,7 @@ def run_causal_faithfulness(summary_rows: List[Dict[str, object]]) -> None:
         a_tr = adata[adata.obs["batch"].astype(str) == train_batch].copy()
         a_te_all = adata[adata.obs["batch"].astype(str) == test_batch].copy()
 
-        # Remap class indices to 0..C_tr-1 from training batch
+        # Map training classes to contiguous indices 0..C_tr-1
         classes = sorted(set(a_tr.obs["cell_type"].astype(str)))
         cmap = {c: i for i, c in enumerate(classes)}
         shared_mask = a_te_all.obs["cell_type"].astype(str).isin(cmap).to_numpy()
@@ -528,7 +522,7 @@ def run_causal_faithfulness(summary_rows: List[Dict[str, object]]) -> None:
 
 
 def _anova_r2(X: np.ndarray, labels: np.ndarray) -> np.ndarray:
-    """Exact per-feature one-way ANOVA variance explained (eta^2)."""
+    """Per-feature one-way ANOVA variance explained (eta^2)."""
     labels = np.asarray(labels)
     X64 = X.astype(np.float64, copy=False)
     g_mean = X64.mean(axis=0)
@@ -542,10 +536,10 @@ def _anova_r2(X: np.ndarray, labels: np.ndarray) -> np.ndarray:
     return np.clip(ssb / sst, 0.0, 1.0)
 
 
-def run_cross_platform_mechanism(summary_rows: List[Dict[str, object]]) -> None:
-    print("\n=== Cross-Platform Stability & Single-Cell Error-Correction Analysis ===")
+def run_plan4_cross_platform_mechanism(summary_rows: List[Dict[str, object]]) -> None:
+    print("\n=== Cross-Platform Signal-to-Noise and Error Analysis ===")
 
-    # Biological-to-batch SNR across PBMC (7 protocols, 8 batches) and Pancreas (4 protocols)
+    # 4A: Biological-to-Batch SNR across PBMC (7 protocols, 8 batches) & Pancreas (4 protocols)
     snr_rows: List[Dict[str, object]] = []
     for atlas_name, fname, ref_batch in [
         ("PBMC", "pbmc.h5ad", "10Xv2 (pbmc1)"),
@@ -560,7 +554,7 @@ def run_cross_platform_mechanism(summary_rows: List[Dict[str, object]]) -> None:
         ct_all = adata.obs["cell_type"].astype(str).to_numpy()
         bt_all = adata.obs["batch"].astype(str).to_numpy()
 
-        # Fit MPCA on the reference batch only so unseen protocols remain held out
+        # Fit MPCA on the single reference batch only
         m_ref = (bt_all == ref_batch)
         X_ref = X_all[m_ref]
         ct_ref_str = ct_all[m_ref]
@@ -582,7 +576,7 @@ def run_cross_platform_mechanism(summary_rows: List[Dict[str, object]]) -> None:
         X_den_all, _ = mdl_ref._apply_zirg_denoising(X_all, is_training=False)
         T_mpca = X_den_all @ mdl_ref.W_pg[: M.shape[0]].T
 
-        # Also evaluate unsupervised uniform GO-BP averages for transparent reference
+        # Unweighted GO-BP averages for comparison
         W_unif = M / (M.sum(axis=1, keepdims=True) + 1e-8)
         T_unif = X_all @ W_unif.T
 
@@ -619,7 +613,7 @@ def run_cross_platform_mechanism(summary_rows: List[Dict[str, object]]) -> None:
             f"(vs HVGs p={p_mwu_unif:.3e}; MPCA vs Unsup p={p_mwu_mpca_vs_unif:.3e})"
         )
 
-        # Evaluate unseen query batches (excluding reference batch)
+        # Evaluate held-out query batches separately
         m_unseen = ~m_ref
         snr_g_u = _anova_r2(X_all[m_unseen], ct_all[m_unseen]) / (_anova_r2(X_all[m_unseen], bt_all[m_unseen]) + 1e-4)
         snr_p_u = _anova_r2(T_mpca[m_unseen], ct_all[m_unseen]) / (_anova_r2(T_mpca[m_unseen], bt_all[m_unseen]) + 1e-4)
@@ -792,8 +786,8 @@ def run_cross_platform_mechanism(summary_rows: List[Dict[str, object]]) -> None:
 
 def main() -> None:
     summary_rows: List[Dict[str, object]] = []
-    run_causal_faithfulness(summary_rows)
-    run_cross_platform_mechanism(summary_rows)
+    run_plan2_causal_faithfulness(summary_rows)
+    run_plan4_cross_platform_mechanism(summary_rows)
 
     df_sum = pd.DataFrame(summary_rows)
     df_sum.to_csv(os.path.join(CODE_TABLES_DIR, "mechanistic_summary_stats.csv"), index=False)
