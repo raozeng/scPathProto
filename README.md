@@ -224,7 +224,7 @@ For questions regarding the manuscript, code, pretrained checkpoints, or collabo
 | :--- | :--- | :--- | :--- |
 | **Rao Zeng** | Corresponding Author (`Associate Professor`) | School of Artificial Intelligence & Key Laboratory of Data Science and Smart Education, Ministry of Education, Hainan Normal University, No. 99 Longkun South Road, Haikou 571158, Hainan, China | [rao.zeng@hainnu.edu.cn](mailto:rao.zeng@hainnu.edu.cn) |
 | **Yonghui Jiang** | Corresponding Author (`Associate Professor`) | School of Artificial Intelligence, Hainan Normal University, No. 99 Longkun South Road, Haikou 571158, Hainan, China | [yh-jiang@hainnu.edu.cn](mailto:yh-jiang@hainnu.edu.cn) |
-| **Fang Fang** | First Author (`Lecturer`) | School of Information Engineering, Hainan Vocational University of Science and Technology, No. 18 Qiongshan Avenue, Haikou 571126, Hainan, China | — |
+| **Fang Fang** | First Author (`Lecturer`) | School of Information Engineering, Hainan Vocational University of Science and Technology, No. 18 Qiongshan Avenue, Haikou 571126, Hainan, China | [fangf.0110@gmail.com](mailto:fangf.0110@gmail.com) |
 
 - **Bug Reports & Feature Requests:** [https://github.com/raozeng/scPathProto/issues](https://github.com/raozeng/scPathProto/issues)
 - **License:** Distributed under the [MIT License](LICENSE).
