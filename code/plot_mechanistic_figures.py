@@ -187,12 +187,16 @@ def _save_and_sync(fig, fname: str) -> List[str]:
     fig.savefig(out_png, format="png", dpi=300, facecolor="#FFFFFF", bbox_inches="tight", pad_inches=0.06)
 
     synced = []
+    png_name = os.path.splitext(fname)[0] + ".png"
     for d in SYNC_DIRS:
         os.makedirs(d, exist_ok=True)
-        dst = os.path.join(d, fname)
-        if os.path.abspath(out_pdf) != os.path.abspath(dst):
-            shutil.copy2(out_pdf, dst)
-        synced.append(dst)
+        dst_pdf = os.path.join(d, fname)
+        dst_png = os.path.join(d, png_name)
+        if os.path.abspath(out_pdf) != os.path.abspath(dst_pdf):
+            shutil.copy2(out_pdf, dst_pdf)
+        if os.path.abspath(out_png) != os.path.abspath(dst_png):
+            shutil.copy2(out_png, dst_png)
+        synced.append(dst_pdf)
     print(f"[SUCCESS] Rendered and synced {fname} across {len(synced)} directories.")
     return synced
 

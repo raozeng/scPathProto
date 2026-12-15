@@ -4,21 +4,24 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](requirements.txt)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-EE4C2C.svg)](https://pytorch.org/)
 
-Official implementation, pretrained checkpoints (`.pth` and `.pkl`), benchmark tables, mechanistic and clinical analysis scripts, and figure generation scripts for:
+Official implementation, pretrained real-atlas checkpoints (`.pth` and `.pkl`), 126-task benchmark tables, mechanistic and clinical analysis scripts, and publication figure generation scripts for:
 
 > **scPathProto: Pathway-Guided Evidential Prototype Learning for Cross-Platform and Open-Set Single-Cell Annotation**  
-> Fang Fang<sup>1</sup>, Yonghui Jiang<sup>2,*</sup>, and Rao Zeng<sup>2,3,*</sup>  
-> <sup>1</sup> School of Information Engineering, Hainan Vocational University of Science and Technology, Haikou, China  
-> <sup>2</sup> School of Artificial Intelligence, Hainan Normal University, Haikou, China  
-> <sup>3</sup> Key Laboratory of Data Science and Smart Education, Ministry of Education, Hainan Normal University, Haikou, China  
-> <sup>*</sup> Corresponding authors: `yh-jiang@hainnu.edu.cn`, `rao.zeng@hainnu.edu.cn`
+> Fang Fang<sup>1</sup>, Yonghui Jiang<sup>2,\*</sup>, and Rao Zeng<sup>2,3,\*</sup>  
+> <sup>1</sup> School of Information Engineering, Hainan Vocational University of Science and Technology, Haikou 571126, China  
+> <sup>2</sup> School of Artificial Intelligence, Hainan Normal University, Haikou 571158, China  
+> <sup>3</sup> Key Laboratory of Data Science and Smart Education, Ministry of Education, Hainan Normal University, Haikou 571158, China  
+> <sup>\*</sup> Corresponding authors: [yh-jiang@hainnu.edu.cn](mailto:yh-jiang@hainnu.edu.cn), [rao.zeng@hainnu.edu.cn](mailto:rao.zeng@hainnu.edu.cn)
 
 ---
 
 ## Overview
 
 <p align="center">
-  <img src="figures/graphical_abstract.png" alt="scPathProto Graphical Abstract" width="96%"/>
+  <img src="figures/graphical_abstract.png" alt="scPathProto Graphical Abstract" width="98%"/>
+</p>
+<p align="center">
+  <em><strong>Graphical Abstract.</strong> Overview of real-world scRNA-seq annotation challenges, the four-stage pathway-guided scPathProto pipeline, and benchmark &amp; translational validation across 181,437 cells and 126 evaluation tasks.</em>
 </p>
 
 **scPathProto** is a lightweight, CPU-efficient, white-box single-cell RNA-seq annotation framework that unites structured biological ontology priors with decoupled Subjective Logic evidential uncertainty:
@@ -26,10 +29,17 @@ Official implementation, pretrained checkpoints (`.pth` and `.pkl`), benchmark t
 1. **Zero-Inflated Residual Gate (ZIRG):** Conservatively denoises technical dropout via pathway co-expression priors while preserving observed non-zeros and true biological silence.
 2. **Masked Pathway Cross-Attention (MPCA):** Combines up to 300 curated species-matched biological pathways with **8 disjoint-support variance-ranked *de novo* gene-program slots** strictly outside curated masks, elevating cross-protocol biological-to-batch signal-to-noise ratio **9.39×** across 7 PBMC sequencing chemistries and recovering prior-excluded canonical drivers (*IL3RA*, *NKG7*, *TUBB1*; mean cross-protocol Spearman $\bar{\rho} = 0.884$).
 3. **Proto-Align & HA-SGMP:** Composition-decoupled moment alignment removes platform drift before boundary-gated heterophily-aware subspace smoothing protects rare lineages (`< 2.5%` prevalence; homophilic $\kappa = 0.783$ vs. heterophilic $0.530$).
-4. **Hyperspherical Rare-Margin Prototypes & Decoupled Dirichlet Evidential Calibration:** Cuts open-set Expected Calibration Error by roughly half (**ECE = 0.0877** across 1,087,596 query evaluations) without interfering with closed-set boundaries, verifies causal coupling under surgical knock-out (`-42.6 pp` Macro-F1, `2.38×` vacuity surge) and counterfactual swaps (`6.2×` vacuity ridge across `< 8%` HVGs), and flags infiltrating *FCN1*<sup>+</sup> hyper-inflammatory macrophages in severe COVID-19 without substate supervision (`+34.0%` median vacuity, exploratory cell-level two-sided $p = 1.35 \times 10^{-47}$, concordant across 5/6 Severe donors).
+4. **Hyperspherical Rare-Margin Prototypes & Decoupled Dirichlet Evidential Calibration:** Cuts open-set Expected Calibration Error by roughly half (**ECE = 0.0877** across 1,087,596 query evaluations) without interfering with closed-set boundaries, verifies causal coupling under targeted knock-out (`-42.6 pp` Macro-F1, `2.38×` vacuity surge) and counterfactual swaps (`6.2×` vacuity ridge across `< 8%` HVGs), and flags infiltrating *FCN1*<sup>+</sup> hyper-inflammatory macrophages in severe COVID-19 without substate supervision (`+34.0%` median vacuity, exploratory cell-level two-sided $p = 1.35 \times 10^{-47}$, concordant across 5/6 Severe donors).
+
+---
+
+## Framework Architecture
 
 <p align="center">
-  <img src="figures/fig0_model_architecture.png" alt="scPathProto Framework Architecture" width="96%"/>
+  <img src="figures/fig0_model_architecture.png" alt="scPathProto End-to-End Framework Architecture" width="98%"/>
+</p>
+<p align="center">
+  <em><strong>Fig. 1. End-to-end architecture of scPathProto.</strong> (a) Zero-Inflated Residual Gate (ZIRG) denoising; (b) Hybrid curated (&le;300 pathways) + 8 disjoint-support de novo MPCA representation; (c) Proto-Align moment alignment &amp; HA-SGMP rare-boundary k-NN smoothing; (d) Hyperspherical rare-margin prototypes &amp; dual-stream fusion; (e) Decoupled Dirichlet evidential calibration &amp; open-set gating; (f) Two-hop biological attribution &amp; clinical substate alerting.</em>
 </p>
 
 ---
@@ -47,13 +57,42 @@ Unweighted 4-dataset means across **Pancreas** (14,229 cells), **PBMC / PbmcBenc
 | Linear SVM | 0.9596 | 0.8623 | 0.8918 | 0.7682 | 0.7639 | 0.2819 | **0.5944** | 0.1255 |
 | **scPathProto (Ours)** | **0.9617** | **0.8778** | **0.8980** | **0.7858** | **0.7977** | **0.3333** | 0.5935 | **0.0877** |
 
-Complete per-atlas results, Wilcoxon tests, ablation tables, and mechanistic/clinical tables are stored in `results/real_benchmark/` and `results/tables/`.
+Complete per-atlas results, Wilcoxon tests, ablation tables, and mechanistic/clinical tables are stored in [`results/real_benchmark/`](results/real_benchmark/) and [`results/tables/`](results/tables/).
+
+<details>
+<summary><strong>Preview Key Mechanistic &amp; Clinical Figures (Figs. 4–7)</strong></summary>
+
+<p align="center">
+  <img src="figures/fig13_denovo_regulon_decoding.png" alt="De Novo Gene-Program Decoding" width="96%"/>
+  <br/>
+  <em><strong>Fig. 4.</strong> Disjoint-support de novo gene-program decoding recovers prior-excluded canonical drivers (IL3RA, NKG7, TUBB1) across 7 PBMC sequencing chemistries.</em>
+</p>
+
+<p align="center">
+  <img src="figures/fig10_causal_faithfulness.png" alt="Causal Faithfulness Perturbation Validation" width="96%"/>
+  <br/>
+  <em><strong>Fig. 5.</strong> Causal faithfulness validation via targeted driver knock-out and counterfactual lineage swaps.</em>
+</p>
+
+<p align="center">
+  <img src="figures/fig11_cross_platform_mechanism.png" alt="Cross-Platform Pathway Signal-to-Noise Mechanism" width="96%"/>
+  <br/>
+  <em><strong>Fig. 6.</strong> Cross-platform biological-to-batch SNR elevation (9.39× median on PBMC) and single-cell 10x v2 &rarr; Smart-seq2 error-correction dissection.</em>
+</p>
+
+<p align="center">
+  <img src="figures/fig12_covid_clinical_discovery.png" alt="Label-Free Clinical COVID-19 Substate Alerting" width="96%"/>
+  <br/>
+  <em><strong>Fig. 7.</strong> Label-free Dirichlet vacuity alerting flags infiltrating FCN1+ hyper-inflammatory macrophages in severe COVID-19 BALF.</em>
+</p>
+
+</details>
 
 ---
 
 ## Pretrained Real-Atlas Checkpoints (`checkpoints/`)
 
-All checkpoints are trained on an 85%/15% stratified split (`G = 3,000` training-only HVGs, species-matched MSigDB/MGI pathway masks, `P_latent = 8`, `k = 15`, `m_0 = 0.18`, `tau_proto = 0.12`, `T = 45`, `seed = 0`); see [`checkpoints/checkpoint_manifest.json`](checkpoints/checkpoint_manifest.json) for SHA-256 checksums:
+All checkpoints are trained with zero data leakage (85%/15% stratified split, `G = 3,000` training-only HVGs, species-matched official MSigDB/MGI pathway masks, `P_latent = 8`, `k = 15`, `m_0 = 0.18`, `tau_proto = 0.12`, `T = 45`, `seed = 0`) and verified for round-trip loading (see [`checkpoints/checkpoint_manifest.json`](checkpoints/checkpoint_manifest.json) for SHA-256 checksums):
 
 | Atlas | Checkpoint Files (`.pth` / `.pkl`) | Cells | Classes | Pathways (`Curated + De Novo`) | GMT Mask | Val Acc | Val Macro-F1 | Val Rare-F1 |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -95,14 +134,16 @@ model = joblib.load("checkpoints/pbmc_scPathProto.pkl")
 
 ```text
 scPathProto/
-├── README.md                                  # Project overview, benchmarks & reproduction guide
+├── README.md                                  # Project overview, visual highlights, benchmarks & contact info
 ├── LICENSE                                    # MIT License
 ├── requirements.txt                           # Python dependencies
 ├── checkpoints/                               # Real-atlas pretrained checkpoints (.pth + .pkl + manifest)
 ├── code/
 │   ├── model.py                               # Core scPathProto engine (ScPathProtoModel & ScPathProtoTorch)
 │   ├── demo_inference.py                      # 2-second zero-download quickstart demo on bundled PBMC slice
+│   ├── download_only.sh                       # Automated download & preprocessing for all 4 public atlases
 │   ├── export_checkpoints.py                  # Reproduce all 4 real-atlas .pth & .pkl checkpoints
+│   ├── run_all.sh                             # Full 126-task multi-atlas benchmark runner
 │   ├── plot_architecture_figure.py            # Main Fig. 1 & Graphical Abstract
 │   ├── plot_paper_figures.py                  # Main Figs. 2–3 & Supplementary Figs. S1–S7
 │   ├── plot_mechanistic_figures.py            # Main Figs. 5–6 (Causal faithfulness & Cross-platform SNR)
@@ -113,7 +154,7 @@ scPathProto/
 │   ├── README.md                              # Public accessions, automated download & SHA-256 verification
 │   ├── demo/pbmc_demo_500cells.h5ad           # Bundled 536-cell PBMC demo subset (9 lineages, 8 batches)
 │   └── real/processed/                        # Per-atlas celltype-by-batch composition CSVs & .h5ad checksums
-├── figures/                                   # Overview PNGs for README (run plotting scripts to generate all paper figures)
+├── figures/                                   # README overview & key preview PNGs (run plotting scripts to generate all paper figures)
 └── results/
     ├── real_benchmark/                        # Complete 126-task benchmark metrics, per-class F1 & runtimes
     └── tables/                                # Summary CSV tables backing all figures and tables
@@ -136,13 +177,13 @@ pip install -r requirements.txt
 ### 2. Download the Four Public scRNA-seq Atlases
 Raw `.h5ad` datasets (~1.9 GB processed) are excluded from Git due to repository size limits and are publicly accessible from their primary repositories:
 - **Human Pancreas:** `GSE84133` (Baron), `GSE85241` (Muraro), `E-MTAB-5061` (Segerstolpe), `GSE81608` (Xin)
-- **Human PBMC (PbmcBench):** Broad Institute Single Cell Portal `SCP424` (7 sequencing chemistries)
+- **Human PBMC (PbmcBench):** Broad Institute Single Cell Portal `SCP424` / `GSE132044` (7 sequencing chemistries)
 - **Mouse Tabula Muris:** `GSE109774` / Figshare (10x Droplet & FACS Smart-seq2)
 - **Human Lung COVID-19 BALF:** `GSE145926` (Liao et al., 2020) and healthy control HC4 `GSM3660650` from `GSE128033` (Morse et al., 2019)
 
-Automated download & preprocessing:
+Automated download & preprocessing of all four `.h5ad` benchmarks (see [`data/README.md`](data/README.md) for checksum verification):
 ```bash
-python3 code/real_data/download_benchmarks.py --all
+bash code/download_only.sh
 ```
 
 ### 3. Reproduce Benchmarks, Checkpoints, Mechanistic Experiments & Figures
@@ -165,12 +206,25 @@ python3 code/plot_mechanistic_figures.py
 python3 code/plot_clinical_and_regulon_figures.py
 ```
 
-> **Note on Figures:** Only the overview schematics (`graphical_abstract.png` and `fig0_model_architecture.png`) are bundled in `figures/` for README display. All underlying source tables are provided in `results/tables/`, and running the four plotting scripts above reproduces all paper figures (`fig0`–`fig13`) in both vector `.pdf` and `.png` formats.
+> **Note on Figures:** Only the overview schematics and preview PNGs displayed in this README (`graphical_abstract.png`, `fig0_model_architecture.png`, and `fig10`–`fig13` `.png`) are bundled in `figures/`. All underlying source tables are provided in `results/tables/`, and running the four plotting scripts above reproduces all paper figures (`fig0`–`fig13`) in both vector `.pdf` and `.png` formats.
+
+---
+
+## Acknowledgments & Funding
+
+This work was supported by the **National Natural Science Foundation of China** (Grant No. `62441210`) and the **Hainan Provincial Natural Science Foundation of China** (Grant Nos. `624QN282` and `223QN231`).
 
 ---
 
 ## Contact
 
-For questions or inquiries, please contact the corresponding authors:
-- Yonghui Jiang: `yh-jiang@hainnu.edu.cn`
-- Rao Zeng: `rao.zeng@hainnu.edu.cn`
+For questions regarding the manuscript, code, pretrained checkpoints, or collaboration inquiries, please contact the corresponding authors or open a GitHub issue:
+
+| Author | Role | Affiliation | Contact |
+| :--- | :--- | :--- | :--- |
+| **Rao Zeng** | Corresponding Author (`Associate Professor`) | School of Artificial Intelligence & Key Laboratory of Data Science and Smart Education, Ministry of Education, Hainan Normal University, No. 99 Longkun South Road, Haikou 571158, Hainan, China | [rao.zeng@hainnu.edu.cn](mailto:rao.zeng@hainnu.edu.cn) |
+| **Yonghui Jiang** | Corresponding Author (`Associate Professor`) | School of Artificial Intelligence, Hainan Normal University, No. 99 Longkun South Road, Haikou 571158, Hainan, China | [yh-jiang@hainnu.edu.cn](mailto:yh-jiang@hainnu.edu.cn) |
+| **Fang Fang** | First Author (`Lecturer`) | School of Information Engineering, Hainan Vocational University of Science and Technology, No. 18 Qiongshan Avenue, Haikou 571126, Hainan, China | — |
+
+- **Bug Reports & Feature Requests:** [https://github.com/raozeng/scPathProto/issues](https://github.com/raozeng/scPathProto/issues)
+- **License:** Distributed under the [MIT License](LICENSE).

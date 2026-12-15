@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # download_only.sh
 # Download and build the four benchmark scRNA-seq datasets
-# benchmark scRNA-seq datasets (Zenodo 3357167 & NCBI GEO GSE109774 / GSE145926)
+# (Zenodo 3357167 & NCBI GEO GSE109774 / GSE145926)
 # into data/real/processed/{pancreas,pbmc,tabula_muris,lung_covid}.h5ad.
 set -euo pipefail
 

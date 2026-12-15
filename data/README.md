@@ -16,7 +16,7 @@ Because the four full gzip-compressed `.h5ad` benchmark atlases exceed GitHub's 
 
 ### Option A — Automated Download & Preprocessing from Public Repositories
 ```bash
-python3 code/real_data/download_benchmarks.py --all
+bash code/download_only.sh
 ```
 
 ### Option B — Direct Preprocessed Download (GitHub Releases)

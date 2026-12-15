@@ -63,9 +63,8 @@ def create_results_archives(
         os.path.join(results_dir, "predictions", "*.json"),
         os.path.join(processed_dir, "*_celltype_by_batch.csv"),
         "results/tables/*.csv",
-        "code/results/tables/*.csv",
-        "paper/figures/*.pdf",
-        "paper/figures/*.png",
+        "figures/*.pdf",
+        "figures/*.png",
     ]
     for pat in patterns:
         for p in sorted(glob.glob(pat)):
