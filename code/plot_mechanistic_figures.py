@@ -601,6 +601,10 @@ def plot_fig11_cross_platform_mechanism() -> None:
             df_sum[(df_sum["Experiment"] == exp_key) & (df_sum["Metric"] == "SNR_Median_Fold_MPCA_vs_HVG")]["Detail"].iloc[0]
         )
         mwu_two = float(detail.split("MWU_two=")[1].split(",")[0].strip())
+        if mwu_two >= 0.01:
+            return f"$p = {mwu_two:.2f}$"
+        if mwu_two >= 1e-3:
+            return f"$p = {mwu_two:.3f}$"
         mant, exp = f"{mwu_two:.1e}".split("e")
         return f"$p = {mant} \\times 10^{{{int(exp)}}}$"
 
@@ -671,8 +675,9 @@ def plot_fig11_cross_platform_mechanism() -> None:
     ax_a.plot(x_ref10, 10.0 * x_ref10, ":", color=PAL["ink_mid"], lw=1.25, zorder=1)
     ax_a.text(0.072, 0.775, "SNR = 10", fontsize=9.0, fontweight="bold", color=PAL["ink_mid"], ha="left")
 
+    r2_bio_fold = mp_y / max(1e-8, mg_y)
     ax_a.annotate(
-        f"61$\\times$ Median $R^2_{{\\mathrm{{bio}}}}$\n({mp_y:.3f} vs. {mg_y:.3f})",
+        f"{r2_bio_fold:.0f}$\\times$ Median $R^2_{{\\mathrm{{bio}}}}$\n({mp_y:.3f} vs. {mg_y:.3f})",
         xy=(mp_x, mp_y),
         xytext=(0.222, 0.495),
         fontsize=9.4,
@@ -741,11 +746,17 @@ def plot_fig11_cross_platform_mechanism() -> None:
     ax_b.axhline(1.0, color=PAL["spine"], linestyle="--", linewidth=1.2, zorder=1)
     ax_b.text(1.48, 0.78, "Bio = Batch", fontsize=8.8, fontweight="bold", color=PAL["ink_mid"], ha="right", va="top")
 
-    # Mann-Whitney U p-value brackets
-    # Bracket above Pancreas HVG upper whisker
+    # Mann-Whitney U p-value brackets computed dynamically from mechanistic_cross_platform_snr.csv
+    def _snr_bracket_text(atlas_key: str, p_tex: str) -> str:
+        sub_a = df_snr[df_snr["Atlas"] == atlas_key]
+        med_g = float(sub_a[sub_a["Feature_Space"] == "Individual HVGs"]["Bio_Batch_SNR"].median())
+        med_p = float(sub_a[sub_a["Feature_Space"] == "MPCA Pathway Tokens"]["Bio_Batch_SNR"].median())
+        fold = med_p / max(1e-8, med_g)
+        return f"{fold:.2f}$\\times$ median ({med_p:.2f} vs. {med_g:.2f})\n{p_tex}"
+
     bracket_specs = [
-        (0, 2500.0, f"8.67$\\times$ median (10.58 vs. 1.22)\n{p_pbmc_two_tex}"),
-        (1, 2500.0, f"1.50$\\times$ median (9.63 vs. 6.40)\n{p_panc_two_tex}"),
+        (0, 2500.0, _snr_bracket_text("PBMC", p_pbmc_two_tex)),
+        (1, 2500.0, _snr_bracket_text("Pancreas", p_panc_two_tex)),
     ]
     for xi, y_top, txt in bracket_specs:
         x1, x2 = xi - 0.18, xi + 0.18
@@ -819,14 +830,23 @@ def plot_fig11_cross_platform_mechanism() -> None:
     # Separator between rescued and opposite rows
     ax_c.axhline(3.5, color=PAL["spine"], linestyle="--", linewidth=1.0, alpha=0.75, zorder=2)
 
-    # Summary box
+    # Summary box computed dynamically from mechanistic_error_correction_pbmc.csv and mechanistic_smartseq2_rescues.csv
+    ss2_ec = df_ec[df_ec["Protocol"] == "Smart-Seq2"].iloc[0]
+    ss2_n = int(ss2_ec["N_Cells"])
+    ss2_resc = int(ss2_ec["Rescued"])
+    ss2_opp = int(ss2_ec["Opposite"])
+    ss2_ratio = float(ss2_ec["Rescue_Ratio"])
+    ss2_acc_ours = float(ss2_ec["Acc_scPathProto"])
+    ss2_acc_svm = float(ss2_ec["Acc_SVM"])
+    ss2_diff = float(ss2_ec["Acc_Diff_pp"])
+    resc_folds = df_ss2[df_ss2["Direction"].astype(str).str.startswith("Rescued")]["HVG_Det_Fold_Jump"]
     ax_c.text(
         0.985,
         0.05,
-        "10x v2 $\\to$ Smart-seq2 ($N=253$)\n"
-        "44 Rescued vs. 6 Opposite (7.3:1)\n"
-        "Acc: 89.3% vs. 74.3% (+15.02 pp)\n"
-        "HVG Detection Jump: 2.8$\\times$–4.5$\\times$",
+        f"10x v2 $\\to$ Smart-seq2 ($N={ss2_n}$)\n"
+        f"{ss2_resc} Rescued vs. {ss2_opp} Opposite ({ss2_ratio:.1f}:1)\n"
+        f"Acc: {ss2_acc_ours:.1f}% vs. {ss2_acc_svm:.1f}% ({ss2_diff:+.2f} pp)\n"
+        f"HVG Detection Jump: {float(resc_folds.min()):.1f}$\\times$–{float(resc_folds.max()):.1f}$\\times$",
         transform=ax_c.transAxes,
         fontsize=9.0,
         fontweight="bold",
@@ -838,8 +858,8 @@ def plot_fig11_cross_platform_mechanism() -> None:
     )
 
     leg_patches_c = [
-        Rectangle((0, 0), 1, 1, facecolor=PAL["teal_mid"], edgecolor="none", label="Rescued by scPathProto (44 cells)"),
-        Rectangle((0, 0), 1, 1, facecolor=PAL["slate_mid"], edgecolor="none", label="Opposite: SVM Correct (6 cells)"),
+        Rectangle((0, 0), 1, 1, facecolor=PAL["teal_mid"], edgecolor="none", label=f"Rescued by scPathProto ({ss2_resc} cells)"),
+        Rectangle((0, 0), 1, 1, facecolor=PAL["slate_mid"], edgecolor="none", label=f"Opposite: SVM Correct ({ss2_opp} cells)"),
     ]
     ax_c.legend(handles=leg_patches_c, loc="center right", bbox_to_anchor=(0.99, 0.50), fontsize=8.9, framealpha=0.95)
     ax_c.set_yticks(y_pos)
@@ -913,9 +933,11 @@ def plot_fig11_cross_platform_mechanism() -> None:
     ax_d.set_axisbelow(True)
     ax_d.grid(axis="x")
 
+    n_adv = int(np.sum(diffs >= 0.0))
+    n_tot_p = len(diffs)
     leg_patches_d = [
-        Rectangle((0, 0), 1, 1, facecolor=PAL["rose_dark"], edgecolor="none", label="scPathProto Advantage (5/7 Protocols)"),
-        Rectangle((0, 0), 1, 1, facecolor=PAL["slate_mid"], edgecolor="none", label="SVM Advantage (2/7 Protocols)"),
+        Rectangle((0, 0), 1, 1, facecolor=PAL["rose_dark"], edgecolor="none", label=f"scPathProto Advantage ({n_adv}/{n_tot_p} Protocols)"),
+        Rectangle((0, 0), 1, 1, facecolor=PAL["slate_mid"], edgecolor="none", label=f"SVM Advantage ({n_tot_p - n_adv}/{n_tot_p} Protocols)"),
     ]
     ax_d.legend(handles=leg_patches_d, loc="lower right", fontsize=8.9, framealpha=0.95)
     remove_bar_borders(ax_d)

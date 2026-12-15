@@ -866,16 +866,22 @@ def build_pbmc_interpretability_and_manifold_tables():
     bmap = {b_v: i for i, b_v in enumerate(sorted(set(b_str)))}
     b = np.array([bmap[v] for v in b_str])
 
-    cfg = ScPathProtoConfig(
-        n_genes=len(hvgs), n_classes=len(classes), n_batches=len(bmap), n_known_pathways=M.shape[0], seed=42
-    )
-    model = ScPathProtoModel(config=cfg, pathway_mask=M, pathway_names=pnames, gene_names=hvgs)
     tr_m = b_str == "10Xv2 (pbmc1)"
     va_m = b_str == "10Xv2 (pbmc2)"
-    model.fit(X[tr_m], y[tr_m], b[tr_m], X_val=X[va_m], y_val=y[va_m], batch_val=b[va_m])
+    hvgs_tr = select_hvgs(adata[tr_m].copy(), n_top=3000, batch_key=None)
+    M_tr, pnames_tr = build_pathway_mask(hvgs_tr, gmt_path=GMT_FILES["human_gobp"], max_pathways=300)
+    X_tr_hist = adata[:, hvgs_tr].X.toarray().astype(np.float32)
+    cfg_tr = ScPathProtoConfig(
+        n_genes=len(hvgs_tr), n_classes=len(classes), n_batches=1, n_known_pathways=M_tr.shape[0], seed=42
+    )
+    model = ScPathProtoModel(config=cfg_tr, pathway_mask=M_tr, pathway_names=pnames_tr, gene_names=hvgs_tr)
+    model.fit(X_tr_hist[tr_m], y[tr_m], b[tr_m], X_val=X_tr_hist[va_m], y_val=y[va_m], batch_val=b[va_m])
     pd.DataFrame(model.training_history).to_csv(os.path.join(TABLES_DIR, "training_history_pbmc.csv"), index=False)
 
     # Fit on full PBMC atlas for 9-lineage pathway and biomarker analysis
+    cfg = ScPathProtoConfig(
+        n_genes=len(hvgs), n_classes=len(classes), n_batches=len(bmap), n_known_pathways=M.shape[0], seed=42
+    )
     model_full = ScPathProtoModel(config=cfg, pathway_mask=M, pathway_names=pnames, gene_names=hvgs).fit(X, y, b)
     X_den, _ = model_full._apply_zirg_denoising(X, is_training=False)
     X_s = model_full.gene_scaler.transform(X_den)

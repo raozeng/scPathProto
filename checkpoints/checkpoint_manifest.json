@@ -92,6 +92,5 @@
       "pkl_sha256": "7c76ab29f90df7b61e36feee72788065b85ac9767e34cf65c58cb9ba6d0a4b0a",
       "fit_and_export_sec": 52.19
     }
-  },
-  "note": "pbmc_scPathProto.{pth,pkl} are bundled in this anonymous archive for the offline quickstart demo. Full checkpoints for all four atlases can be regenerated via python3 code/export_checkpoints.py."
+  }
 }

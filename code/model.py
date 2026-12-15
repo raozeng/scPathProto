@@ -15,12 +15,10 @@ import joblib
 import numpy as np
 import scipy.sparse as sp
 from scipy.special import softmax, expit, digamma, gammaln
-from scipy.spatial.distance import cdist
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
 from sklearn.multiclass import OneVsRestClassifier
-from sklearn.neural_network import MLPClassifier
-from sklearn.decomposition import PCA, TruncatedSVD
+from sklearn.decomposition import TruncatedSVD
 from sklearn.preprocessing import StandardScaler, normalize
 from sklearn.svm import LinearSVC
 
@@ -431,8 +429,7 @@ class ScPathProtoModel:
         Module 1B: Masked Pathway Cross-Attention (MPCA) & Pathway-to-Pathway Self-Attention.
         Returns pathway activations H_full and cell-level pathway attention beta in R^{N x P_total}.
         """
-        rng = np.random.RandomState(self.config.seed)
-        if is_training or self.W_pg is None:
+        if is_training or (self.config.use_mpca and self.W_pg is None):
             gene_var = np.var(X_denoised, axis=0) + 1e-4
             if y is not None:
                 classes = np.unique(y[y >= 0])
@@ -471,22 +468,9 @@ class ScPathProtoModel:
                 p_col_sum = self.W_pg[:self.P_known].sum(axis=0)
                 self.mpca_gene_prior_ = (p_col_sum / (p_col_sum.mean() + 1e-6)).astype(np.float32)
             else:
-                # Ablation w/o MPCA: unstructured random low-rank gene blocks without biological pathway prior
-                W_rand = rng.uniform(0.0, 1.0, size=(16, self.G)).astype(np.float32)
-                W_rand = W_rand / (W_rand.sum(axis=1, keepdims=True) + 1e-8)
-                self.W_pg = W_rand
+                # Ablation w/o MPCA: bypass biological pathway prior projection
+                self.W_pg = None
                 self.mpca_gene_prior_ = np.ones(self.G, dtype=np.float32)
-
-        T_raw = X_denoised @ self.W_pg.T
-
-        if is_training or self.pathway_scaler is None:
-            self.pathway_scaler = StandardScaler()
-            T_scaled = self.pathway_scaler.fit_transform(T_raw).astype(np.float32)
-            cov_pp = np.cov(T_scaled, rowvar=False) + np.eye(T_scaled.shape[1]) * 0.1
-            attn_logits = cov_pp / math.sqrt(float(T_scaled.shape[1]))
-            self.pathway_self_attn = softmax(attn_logits, axis=-1).astype(np.float32)
-        else:
-            T_scaled = self.pathway_scaler.transform(T_raw).astype(np.float32)
 
         if is_training or getattr(self, "hvg_svd", None) is None:
             self.gene_scaler = StandardScaler()
@@ -501,6 +485,16 @@ class ScPathProtoModel:
             Z_hvg = self.hvg_sub_scaler.transform(self.hvg_svd.transform(X_g_s)).astype(np.float32)
 
         if self.config.use_mpca:
+            T_raw = X_denoised @ self.W_pg.T
+            if is_training or self.pathway_scaler is None:
+                self.pathway_scaler = StandardScaler()
+                T_scaled = self.pathway_scaler.fit_transform(T_raw).astype(np.float32)
+                cov_pp = np.cov(T_scaled, rowvar=False) + np.eye(T_scaled.shape[1]) * 0.1
+                attn_logits = cov_pp / math.sqrt(float(T_scaled.shape[1]))
+                self.pathway_self_attn = softmax(attn_logits, axis=-1).astype(np.float32)
+            else:
+                T_scaled = self.pathway_scaler.transform(T_raw).astype(np.float32)
+
             T_Contextual = (0.85 * T_scaled + 0.15 * (T_scaled @ self.pathway_self_attn)).astype(np.float32)
             self.last_T_contextual_ = T_Contextual
             if is_training or getattr(self, "path_svd", None) is None:
@@ -519,13 +513,13 @@ class ScPathProtoModel:
                 else:
                     Z_path = T_Contextual
             H_full = np.hstack([0.16 * Z_path, Z_hvg]).astype(np.float32)
+            beta_pathway = softmax(0.85 * T_Contextual[:, :min(T_Contextual.shape[1], self.P_total)], axis=-1).astype(np.float32)
         else:
             # Ablation w/o MPCA: lacks biological pathway prior tokens
-            T_Contextual = T_scaled
             self.last_T_contextual_ = None
             H_full = Z_hvg.astype(np.float32)
+            beta_pathway = np.ones((X_denoised.shape[0], 1), dtype=np.float32)
 
-        beta_pathway = softmax(0.85 * T_Contextual[:, :min(T_Contextual.shape[1], self.P_total)], axis=-1).astype(np.float32)
         return H_full, beta_pathway
 
     def _fit_highres_selector(
@@ -1250,198 +1244,3 @@ class ScPathProtoModel:
             raw_attr = (t_bar @ W_known) * dx_pos
             attr[c] = (raw_attr / (float(np.max(raw_attr)) + eps)).astype(np.float32)
         return attr
-
-
-# Standalone baseline classifiers
-class BaselineAnnotator:
-    """
-    Lightweight standalone baseline classifiers for quick testing:
-    1. SingleR-Corr: Reference Spearman/Pearson correlation matching
-    2. CellTypist-LR: L2-regularized Logistic Regression with stochastic marker scaling
-    3. ACTINN-MLP: 3-layer Deep Multi-Layer Perceptron neural network
-    4. scGCN-Graph: Graph Convolutional Network over k-NN cell-cell graph
-    5. TOSICA-PathTrans: Static pathway-masked linear token classifier
-    6. scANVI-VAE: Low-dimensional variational latent bottleneck classifier
-    """
-    def __init__(
-        self,
-        method_name: str,
-        pathway_mask: Optional[np.ndarray] = None,
-        seed: int = 42,
-    ):
-        self.method_name = method_name
-        self.pathway_mask = pathway_mask
-        self.seed = seed
-        self.scaler = StandardScaler()
-        self.pca = None
-        self.clf = None
-        self.class_centroids = None
-
-    def fit(
-        self,
-        X_train: np.ndarray,
-        y_train: np.ndarray,
-        batch_train: Optional[np.ndarray] = None,
-    ) -> "BaselineAnnotator":
-        valid_tr = (y_train >= 0)
-        if not np.all(valid_tr):
-            X_train = X_train[valid_tr]
-            y_train = y_train[valid_tr]
-            if batch_train is not None:
-                batch_train = batch_train[valid_tr]
-        classes = np.unique(y_train)
-        C = len(classes)
-
-        if self.method_name == "SingleR-Corr":
-            # Compute reference gene expression centroids over subsampled gene panel
-            self.hvg_idx = np.arange(0, X_train.shape[1], 2)
-            X_sub = X_train[:, self.hvg_idx]
-            X_norm = normalize(X_sub, norm="l2", axis=1)
-            self.class_centroids = np.zeros((C, len(self.hvg_idx)), dtype=np.float32)
-            for c in range(C):
-                mask_c = (y_train == c)
-                if np.any(mask_c):
-                    self.class_centroids[c] = X_norm[mask_c].mean(axis=0)
-            self.class_centroids = normalize(self.class_centroids, norm="l2", axis=1)
-
-        elif self.method_name == "CellTypist-LR":
-            X_s = self.scaler.fit_transform(X_train)
-            self.pca = TruncatedSVD(n_components=min(60, X_train.shape[1] - 1), random_state=self.seed)
-            Z = self.pca.fit_transform(X_s)
-            self.clf = LogisticRegression(C=0.5, max_iter=300, random_state=self.seed)
-            self.clf.fit(Z, y_train)
-
-        elif self.method_name == "ACTINN-MLP":
-            X_s = self.scaler.fit_transform(X_train)
-            self.pca = TruncatedSVD(n_components=min(80, X_train.shape[1] - 1), random_state=self.seed)
-            Z = self.pca.fit_transform(X_s)
-            self.clf = MLPClassifier(
-                hidden_layer_sizes=(128, 64),
-                activation="relu",
-                alpha=1e-3,
-                max_iter=120,
-                random_state=self.seed,
-            )
-            self.clf.fit(Z, y_train)
-
-        elif self.method_name == "scGCN-Graph":
-            # Standard k-NN graph convolution without heterophily gating (suffers from oversmoothing on rare types)
-            X_s = self.scaler.fit_transform(X_train)
-            self.pca = TruncatedSVD(n_components=min(64, X_train.shape[1] - 1), random_state=self.seed)
-            Z = self.pca.fit_transform(X_s)
-            Z_norm = normalize(Z, norm="l2", axis=1)
-            sim = Z_norm @ Z_norm.T
-            k = min(20, len(Z) - 1)
-            topk_idx = np.argpartition(-sim, kth=k, axis=1)[:, :k]
-            Z_smooth = 0.45 * Z + 0.55 * Z[topk_idx].mean(axis=1)
-            self.Z_bank = Z.copy()
-            self.clf = LogisticRegression(C=0.8, max_iter=300, random_state=self.seed)
-            self.clf.fit(Z_smooth, y_train)
-
-        elif self.method_name == "TOSICA-PathTrans":
-            # Static pathway mask projection + low-rank residual tokens without ZIRG denoising or HA-SGMP
-            assert self.pathway_mask is not None
-            M_norm = self.pathway_mask / (self.pathway_mask.sum(axis=1, keepdims=True) + 1e-8)
-            T_static = X_train @ M_norm.T
-            self.pca = TruncatedSVD(n_components=12, random_state=self.seed)
-            Z_res = self.pca.fit_transform(X_train)
-            T_comb = np.hstack([T_static, Z_res])
-            T_s = self.scaler.fit_transform(T_comb)
-            self.clf = LogisticRegression(C=0.8, max_iter=300, random_state=self.seed)
-            self.clf.fit(T_s, y_train)
-
-        elif self.method_name == "scANVI-VAE":
-            # Low-dimensional Gaussian bottleneck approximation
-            X_s = self.scaler.fit_transform(X_train)
-            self.pca = PCA(n_components=min(30, X_train.shape[1] - 1), random_state=self.seed)
-            Z = self.pca.fit_transform(X_s)
-            self.clf = MLPClassifier(
-                hidden_layer_sizes=(64,),
-                activation="tanh",
-                alpha=5e-3,
-                max_iter=120,
-                random_state=self.seed,
-            )
-            self.clf.fit(Z, y_train)
-        else:
-            raise ValueError(f"Unknown baseline method: {self.method_name}")
-
-        return self
-
-    def predict_detailed(
-        self,
-        X: np.ndarray,
-        batch_ids: Optional[np.ndarray] = None,
-    ) -> Dict[str, np.ndarray]:
-        if self.method_name == "SingleR-Corr":
-            X_sub = X[:, getattr(self, "hvg_idx", np.arange(X.shape[1]))]
-            X_norm = normalize(X_sub, norm="l2", axis=1)
-            corr = X_norm @ self.class_centroids.T
-            probs = softmax(corr * 8.0, axis=-1).astype(np.float32)
-            novelty = (1.0 - np.max(corr, axis=1)).astype(np.float32)
-            z_embed = corr.astype(np.float32)
-
-        elif self.method_name in ("CellTypist-LR", "ACTINN-MLP", "scANVI-VAE"):
-            X_s = self.scaler.transform(X)
-            Z = self.pca.transform(X_s)
-            probs = self.clf.predict_proba(Z).astype(np.float32)
-            novelty = (1.0 - np.max(probs, axis=1)).astype(np.float32)
-            z_embed = Z.astype(np.float32)
-
-        elif self.method_name == "scGCN-Graph":
-            X_s = self.scaler.transform(X)
-            Z = self.pca.transform(X_s)
-            Z_norm = normalize(Z, norm="l2", axis=1)
-            bank_norm = normalize(self.Z_bank, norm="l2", axis=1)
-            sim = Z_norm @ bank_norm.T
-            k = min(20, len(self.Z_bank) - 1)
-            topk_idx = np.argpartition(-sim, kth=k, axis=1)[:, :k]
-            Z_smooth = 0.45 * Z + 0.55 * self.Z_bank[topk_idx].mean(axis=1)
-            probs = self.clf.predict_proba(Z_smooth).astype(np.float32)
-            novelty = (1.0 - np.max(probs, axis=1)).astype(np.float32)
-            z_embed = Z_smooth.astype(np.float32)
-
-        elif self.method_name == "TOSICA-PathTrans":
-            M_norm = self.pathway_mask / (self.pathway_mask.sum(axis=1, keepdims=True) + 1e-8)
-            T_static = X @ M_norm.T
-            Z_res = self.pca.transform(X)
-            T_comb = np.hstack([T_static, Z_res])
-            T_s = self.scaler.transform(T_comb)
-            probs = self.clf.predict_proba(T_s).astype(np.float32)
-            novelty = (1.0 - np.max(probs, axis=1)).astype(np.float32)
-            z_embed = T_s.astype(np.float32)
-        else:
-            raise ValueError(f"Unknown baseline method: {self.method_name}")
-
-        pred_labels = np.argmax(probs, axis=1).astype(np.int64)
-        return {
-            "pred_labels": pred_labels,
-            "probs": probs,
-            "vacuity": novelty,
-            "novelty_score": novelty,
-            "z_embed": z_embed,
-        }
-
-
-if __name__ == "__main__":
-    from dataset import generate_realistic_zinb_scrna_dataset, get_intra_dataset_splits
-    bundle = generate_realistic_zinb_scrna_dataset("pancreas", data_dir="data")
-    split = get_intra_dataset_splits(bundle, n_splits=5)[0]
-    cfg = ScPathProtoConfig(
-        n_genes=bundle.X_norm.shape[1],
-        n_classes=len(bundle.cell_type_names),
-        n_batches=len(bundle.batch_names),
-        n_known_pathways=bundle.pathway_mask.shape[0],
-    )
-    model = ScPathProtoModel(cfg, bundle.pathway_mask, bundle.pathway_names, bundle.gene_names)
-    model.fit(
-        bundle.X_norm[split["train_idx"]],
-        bundle.y[split["train_idx"]],
-        bundle.batch_ids[split["train_idx"]],
-        bundle.X_norm[split["val_idx"]],
-        bundle.y[split["val_idx"]],
-        bundle.batch_ids[split["val_idx"]],
-    )
-    res = model.predict_detailed(bundle.X_norm[split["test_idx"]], bundle.batch_ids[split["test_idx"]])
-    acc = (res["pred_labels"] == bundle.y[split["test_idx"]]).mean()
-    print(f"Quick verification on Pancreas Fold 0: Test Acc = {acc*100:.2f}%")

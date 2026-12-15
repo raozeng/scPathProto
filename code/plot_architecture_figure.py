@@ -711,7 +711,8 @@ def generate_architecture_figure(
     ax.text(8.58, 6.38, "Co-Activation", fontsize=10.2, fontweight="bold", color=PAL["teal_dark"], ha="center", va="center")
     ax.text(8.58, 6.10, "Smoothing", fontsize=9.6, color=PAL["ink_mid"], ha="center", va="center")
     add_box(ax, 7.66, 5.29, 1.88, 0.54, fc=PAL["teal_sub"], ec="none", lw=0.0, r=0.09, zorder=3)
-    ax.text(8.60, 5.56, "8.7× Bio/Batch SNR\n$P$ ≤ 308 vs. $G$ = 3,000", fontsize=9.4, fontweight="bold", color=PAL["teal_dark"], ha="center", va="center", linespacing=1.16, zorder=4)
+    snr_fold_arch, _, _, _ = _load_pbmc_snr_stats()
+    ax.text(8.60, 5.56, f"{snr_fold_arch:.1f}× Bio/Batch SNR\n$P$ ≤ 308 vs. $G$ = 3,000", fontsize=9.4, fontweight="bold", color=PAL["teal_dark"], ha="center", va="center", linespacing=1.16, zorder=4)
 
     # Right Graphic: Dual-Branch Spectral Projection Funnel (x: 9.30 -> 10.80)
     draw_bezier_ribbon(ax, 9.30, 7.72, 0.42, 10.36, 7.46, 0.56, PAL["teal_mid"], alpha=0.45, zorder=3)
@@ -1171,6 +1172,27 @@ def _load_scpathproto_ece(default_ece: float = 0.0877) -> float:
     return default_ece
 
 
+def _load_pbmc_snr_stats():
+    """Dynamically read PBMC cross-platform Bio/Batch SNR stats from mechanistic_summary_stats.csv."""
+    for rel_path in [
+        "results/tables/mechanistic_summary_stats.csv",
+        "code/results/tables/mechanistic_summary_stats.csv",
+    ]:
+        if os.path.exists(rel_path):
+            with open(rel_path, newline="", encoding="utf-8") as fh:
+                for row in csv.DictReader(fh):
+                    if row.get("Experiment") == "4A_PBMC" and row.get("Metric") == "SNR_Median_Fold_MPCA_vs_HVG":
+                        fold = float(row["Value"])
+                        det = str(row.get("Detail", ""))
+                        kv = {}
+                        for part in det.split(","):
+                            if "=" in part:
+                                k, v = part.strip().split("=", 1)
+                                kv[k.strip()] = v.strip()
+                        return fold, float(kv["Med_HVG"]), float(kv["Med_Unsup"]), float(kv["Med_MPCA"])
+    return 9.39, 0.861, 2.185, 8.080
+
+
 def generate_graphical_abstract(
     out_pdf_paper: str = "figures/graphical_abstract.pdf",
     out_png_paper: str = "figures/graphical_abstract.png",
@@ -1243,9 +1265,9 @@ def generate_graphical_abstract(
             PAL["teal_dark"], PAL["teal_edge"], PAL["teal_sub"], "shift",
         ),
         (
-            "Rare Lineages (<2.5%)",
+            "Rare Subtypes (<2.5%)",
             "Severe class imbalance",
-            "Eroded by naive $k$-NN smoothing",
+            "Blurred by naive $k$-NN smoothing",
             PAL["iris_dark"], PAL["iris_edge"], PAL["iris_sub"], "rare",
         ),
         (
@@ -1349,7 +1371,7 @@ def generate_graphical_abstract(
     # Column 2: scPathProto pipeline
     _draw_ga_column(
         4.66, 0.08, 4.22, 5.04,
-        "2", "scPathProto White-Box Pipeline",
+        "2", "scPathProto Pathway Pipeline",
         PAL["teal_bg"], PAL["teal_edge"], PAL["teal_dark"],
     )
 
@@ -1372,7 +1394,7 @@ def generate_graphical_abstract(
         (
             "3. Proto-Align + HA-SGMP",
             "Moment align & rare-gate $k$-NN",
-            "Blocks heterophilic rare erosion",
+            "Protects rare-subtype boundaries",
             PAL["iris_dark"], PAL["iris_edge"], PAL["iris_sub"], "hasgmp",
         ),
         (
@@ -1530,20 +1552,21 @@ def generate_graphical_abstract(
     )
 
     scpathproto_ece = _load_scpathproto_ece()
+    snr_fold_ga, snr_hvg_ga, snr_unsup_ga, snr_mpca_ga = _load_pbmc_snr_stats()
     c3_y0s = [3.46, 2.38, 1.30, 0.22]
     c3_h = 0.97
     c3_x, c3_w = 9.38, 4.24
     c3_cards = [
         (
             "Cross-Platform & Rare Transfer",
-            "89.8% Acc · 8.7× Pathway SNR",
+            f"89.8% Acc · {snr_fold_ga:.1f}× Pathway SNR",
             "7.3:1 Smart-seq2 · 126 tasks",
             PAL["rose_dark"], PAL["rose_edge"], PAL["rose_bg"], PAL["ink_mid"], "snr",
         ),
         (
             "Causal & De Novo Discovery",
             "−42.6 pp KO · 6.2× Vacuity Ridge",
-            "IL3RA · NKG7 · TUBB1 (7 protocols)",
+            "IL3RA · NKG7 · TUBB1 (7 batches)",
             PAL["iris_dark"], PAL["iris_edge"], PAL["iris_bg"], PAL["amber_dark"], "causal",
         ),
         (
@@ -1555,7 +1578,7 @@ def generate_graphical_abstract(
         (
             "Clinical COVID-19 Alerting",
             "+5.4 SD Chemotaxis Shift",
-            "+34% FCN1+ Vacuity · BALF triage",
+            "+34% FCN1+ Vacuity · Label-free",
             PAL["amber_dark"], PAL["amber_edge"], PAL["amber_bg"], PAL["rose_dark"], "covid",
         ),
     ]
@@ -1569,18 +1592,17 @@ def generate_graphical_abstract(
         add_box(ax, px, py, pw, ph, fc=pbg, ec=ecol, lw=0.72, r=0.07, alpha=0.86, zorder=3)
 
         if kind == "snr":
-            # Proportional SNR bars from mechanistic_summary_stats.csv
-            # HVG=1.220, Unsup=4.018, MPCA=10.579 (8.67x gain)
+            # Proportional SNR bars dynamically loaded from mechanistic_summary_stats.csv
             base_y = py + 0.12
             ax.plot([px + 0.09, px + pw - 0.09], [base_y, base_y], color="#B8C4D0", lw=0.95, zorder=4)
-            bar_vals = [1.220, 4.018, 10.579]
+            bar_vals = [snr_hvg_ga, snr_unsup_ga, snr_mpca_ga]
             bar_cols = [PAL["slate_muted"], PAL["navy_mid"], PAL["teal_dark"]]
             bw_s = 0.21
             gap_s = 0.09
             x_start = px + 0.135
             max_h = 0.54
             for bi, (bv, bc) in enumerate(zip(bar_vals, bar_cols)):
-                bh = max_h * (bv / 10.579)
+                bh = max_h * (bv / max(1e-6, snr_mpca_ga))
                 ax.add_patch(
                     Rectangle(
                         (x_start + bi * (bw_s + gap_s), base_y),
@@ -1596,7 +1618,7 @@ def generate_graphical_abstract(
             ax.text(
                 px + 0.37,
                 py + 0.57,
-                "8.7×",
+                f"{snr_fold_ga:.1f}×",
                 fontsize=9.6,
                 fontweight="bold",
                 color=PAL["teal_dark"],

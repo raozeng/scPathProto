@@ -19,6 +19,7 @@ os.environ.setdefault("MPLCONFIGDIR", "/tmp/mpl_cache")
 import matplotlib
 import numpy as np
 import pandas as pd
+from scipy.stats import spearmanr
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -382,9 +383,21 @@ def plot_fig12_covid_clinical_discovery() -> None:
             zorder=4,
         )
 
-    # Summary callout annotations
+    # Summary callout annotations computed dynamically from clinical_covid_donor_uncertainty.csv
+    nov_fold = float(nov_means[2]) / max(1e-8, float(nov_means[0]))
+    rho_nov, p_nov = spearmanr(don_df["Severity_Rank"], don_df["Mean_Novelty"])
+    cos_drift = float(cos_means[2]) - float(cos_means[0])
+    rho_cos, p_cos = spearmanr(don_df["Severity_Rank"], don_df["Mean_MaxCos"])
+
+    def _fmt_p_tex(pv: float) -> str:
+        if pv < 1e-3:
+            mant, exp = f"{pv:.1e}".split("e")
+            return f"{mant}\\times 10^{{{int(exp)}}}"
+        return f"{pv:.4f}"
+
     ax_b.annotate(
-        "1.87$\\times$ Novelty Surge\n(0.069 $\\to$ 0.129)\nDonor $\\rho = +0.76$, $p = 0.0028$",
+        f"{nov_fold:.2f}$\\times$ Novelty Surge\n({nov_means[0]:.3f} $\\to$ {nov_means[2]:.3f})\n"
+        f"Donor $\\rho = {rho_nov:+.2f}$, $p = {_fmt_p_tex(float(p_nov))}$",
         xy=(2.0 - 0.06, nov_means[2]),
         xytext=(0.94, 0.222),
         fontsize=8.9,
@@ -396,7 +409,8 @@ def plot_fig12_covid_clinical_discovery() -> None:
         zorder=7,
     )
     ax_b2.annotate(
-        "Prototype Drift: $-0.149$\n(0.732 $\\to$ 0.583)\nDonor $\\rho = -0.87$, $p = 1.2\\times 10^{-4}$",
+        f"Prototype Drift: ${cos_drift:+.3f}$\n({cos_means[0]:.3f} $\\to$ {cos_means[2]:.3f})\n"
+        f"Donor $\\rho = {rho_cos:+.2f}$, $p = {_fmt_p_tex(float(p_cos))}$",
         xy=(2.0 + 0.06, cos_means[2]),
         xytext=(0.76, 0.502),
         fontsize=8.9,

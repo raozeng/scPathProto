@@ -547,15 +547,15 @@ def run_plan4_cross_platform_mechanism(summary_rows: List[Dict[str, object]]) ->
     ]:
         print(f"\n[Exp 4A] Cross-Platform Bio/Batch SNR on {atlas_name} (Ref fit: {ref_batch})")
         adata = log_normalize(ad.read_h5ad(os.path.join(ROOT_DIR, "data", "real", "processed", fname)))
-        hvgs = select_hvgs(adata, n_top=3000, batch_key="batch")
+        bt_all = adata.obs["batch"].astype(str).to_numpy()
+        m_ref = (bt_all == ref_batch)
+        hvgs = select_hvgs(adata[m_ref].copy(), n_top=3000, batch_key=None)
         M, pnames = build_pathway_mask(hvgs, gmt_path=GMT_FILES["human_gobp"], max_pathways=300)
 
         X_all = adata[:, hvgs].X.toarray().astype(np.float32)
         ct_all = adata.obs["cell_type"].astype(str).to_numpy()
-        bt_all = adata.obs["batch"].astype(str).to_numpy()
 
         # Fit MPCA on the single reference batch only
-        m_ref = (bt_all == ref_batch)
         X_ref = X_all[m_ref]
         ct_ref_str = ct_all[m_ref]
         classes_ref = sorted(set(ct_ref_str))
@@ -776,11 +776,16 @@ def run_plan4_cross_platform_mechanism(summary_rows: List[Dict[str, object]]) ->
 
     tot_resc = int(df_ec["Rescued"].sum())
     tot_opp = int(df_ec["Opposite"].sum())
+    ss2_row = df_ec[df_ec["Protocol"] == "Smart-Seq2"].iloc[0]
     summary_rows.append({
         "Experiment": "4B_PBMC_7Protocols",
         "Metric": "Total_Rescued_vs_Opposite",
         "Value": tot_resc - tot_opp,
-        "Detail": f"TotalRescued={tot_resc}, TotalOpposite={tot_opp}, SmartSeq2_Rescued=44_vs_6 (7.33:1, +15.02 pp)",
+        "Detail": (
+            f"TotalRescued={tot_resc}, TotalOpposite={tot_opp}, "
+            f"SmartSeq2_Rescued={int(ss2_row['Rescued'])}_vs_{int(ss2_row['Opposite'])} "
+            f"({float(ss2_row['Rescue_Ratio']):.2f}:1, {float(ss2_row['Acc_Diff_pp']):+.2f} pp)"
+        ),
     })
 
 
